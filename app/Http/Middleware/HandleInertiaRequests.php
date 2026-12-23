@@ -118,6 +118,7 @@ class HandleInertiaRequests extends Middleware
             'site' => $site,
             'branch' => $branch,
             'school' => $school,
+            'academic_session' => fn () => \App\Models\AcademicSession::query()->where('is_current', true)->value('name'),
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

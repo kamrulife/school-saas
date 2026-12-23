@@ -123,12 +123,6 @@ const feeTone = { paid: '#1B7A3A', partial: '#B8860B', unpaid: '#C2410C' };
         <StatCard v-for="stat in stats" :key="stat.key" :stat="stat" />
     </section>
 
-    <section v-if="actions.length" class="mt-4 flex gap-2 overflow-x-auto pb-1 sm:hidden" aria-label="Quick actions">
-        <Link v-for="action in actions" :key="action.href" :href="action.href" class="btn btn-secondary shrink-0 text-xs">
-            {{ t(action.name) }}
-        </Link>
-    </section>
-
     <section class="mt-4 grid items-stretch gap-3 lg:grid-cols-3">
         <div class="flex flex-col overflow-hidden rounded-md border border-[#d7e3db] bg-white shadow-sm lg:col-span-2 dark:border-white/10 dark:bg-surface-dark">
             <header class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4eee8] bg-[#f4faf6] px-4 py-3 dark:border-white/10 dark:bg-white/5">

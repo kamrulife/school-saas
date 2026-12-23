@@ -80,7 +80,11 @@ class LiveChatController extends Controller
             return response()->json(['message' => 'Write a message.'], 422);
         }
 
-        $other = User::query()->findOrFail($data['with']);
+        abort_unless((bool) $user->school_id, 403);
+        $other = User::query()
+            ->whereNotNull('school_id')
+            ->where('school_id', $user->school_id)
+            ->findOrFail($data['with']);
         abort_unless($this->canChat($user, $other), 403);
 
         $conversation = $this->findOrMake($user, $other);
@@ -135,7 +139,7 @@ class LiveChatController extends Controller
 
     private function canChat(User $a, User $b): bool
     {
-        if ($a->id === $b->id) {
+        if ($a->id === $b->id || ! $a->school_id || $a->school_id !== $b->school_id) {
             return false;
         }
 
@@ -154,7 +158,15 @@ class LiveChatController extends Controller
     /** @return list<array<string, mixed>> */
     private function contacts(User $user): array
     {
-        $query = User::query()->whereKeyNot($user->id)->orderBy('name');
+        if (! $user->school_id) {
+            return [];
+        }
+
+        $query = User::query()
+            ->whereNotNull('school_id')
+            ->where('school_id', $user->school_id)
+            ->whereKeyNot($user->id)
+            ->orderBy('name');
 
         if (in_array($user->role, [User::ROLE_STAFF, User::ROLE_ACCOUNTANT], true)) {
             $query->where('role', User::ROLE_ADMIN);
@@ -197,6 +209,10 @@ class LiveChatController extends Controller
     /** @return list<array<string, mixed>> */
     private function conversations(User $user): array
     {
+        if (! $user->school_id) {
+            return [];
+        }
+
         $rows = ChatConversation::query()
             ->with(['userOne:id,name,role,avatar', 'userTwo:id,name,role,avatar'])
             ->where(fn ($q) => $q->where('user_one_id', $user->id)->orWhere('user_two_id', $user->id))
@@ -219,21 +235,25 @@ class LiveChatController extends Controller
 
         return $rows->map(function (ChatConversation $row) use ($user, $unread, $people) {
             $other = $row->otherUser($user->id);
+            if (! $other || ! $other->school_id || $other->school_id !== $user->school_id) {
+                return null;
+            }
 
             return [
                 'id' => $row->id,
-                'person' => $other ? ($people[$other->id] ?? null) : null,
+                'person' => $people[$other->id] ?? null,
                 'last_body' => (string) ($row->last_body ?? ''),
                 'last_message_at' => $row->last_message_at?->toIso8601String(),
                 'unread' => (int) ($unread[$row->id] ?? 0),
             ];
-        })->filter(fn ($row) => $row['person'])->values()->all();
+        })->filter(fn ($row) => $row && $row['person'])->values()->all();
     }
 
     private function conversationFor(User $user, int $id): ChatConversation
     {
+        abort_unless((bool) $user->school_id, 403);
         $conversation = ChatConversation::query()->findOrFail($id);
-        abort_unless($conversation->involves($user->id), 403);
+        abort_unless($conversation->involves($user->id) && (int) $conversation->school_id === (int) $user->school_id, 403);
 
         return $conversation;
     }
@@ -313,6 +333,7 @@ class LiveChatController extends Controller
                     'email' => $email,
                     'username' => $username,
                     'role' => User::ROLE_STAFF,
+                    'school_id' => $employee->school_id,
                     'branch_id' => $employee->branch_id,
                     'password' => $plain,
                     'portal_password' => $plain,

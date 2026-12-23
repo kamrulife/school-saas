@@ -33,6 +33,8 @@ const sync = useSyncStore();
 const toast = useToastStore();
 const user = computed(() => page.props.auth.user);
 const branch = computed(() => page.props.branch ?? {});
+const branchLabel = computed(() => branch.value?.name || t('All branches'));
+const academicSession = computed(() => page.props.academic_session || '');
 const unread = computed(() => page.props.notifications?.unread ?? 0);
 const recent = computed(() => page.props.notifications?.recent ?? []);
 const openBranches = ref({});
@@ -439,17 +441,33 @@ onUnmounted(() => {
         <div class="flex min-h-dvh flex-col transition-[padding] duration-300 ease-out" :class="layout.sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'">
             <!-- ============================ Desktop top navbar ============================ -->
             <header class="sticky top-0 z-20 hidden h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 border-b-4 border-[#F42A41] bg-[#006A4E] px-4 text-white lg:grid">
-                <div class="flex items-center gap-2">
+                <div class="flex min-w-0 items-center gap-2.5">
                     <button
                         type="button"
-                        class="btn-icon size-10 text-white hover:bg-white/10 hover:text-white"
+                        class="btn-icon size-10 shrink-0 text-white hover:bg-white/10 hover:text-white"
                         :aria-label="layout.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
                         :aria-expanded="!layout.sidebarCollapsed"
                         @click="layout.toggleSidebar()"
                     >
                         <Menu class="size-6" :stroke-width="2.25" />
                     </button>
-                    <p class="hidden max-w-48 truncate text-sm font-semibold tracking-wide xl:block">{{ siteName }}</p>
+                    <Link href="/dashboard" class="shrink-0 transition hover:opacity-90" :aria-label="siteName">
+                        <AppLogo :size="32" :show-text="false" light />
+                    </Link>
+                    <div class="min-w-0">
+                        <Link href="/dashboard" class="block max-w-52 truncate text-sm leading-tight font-bold tracking-wide text-white hover:underline">
+                            {{ siteName }}
+                        </Link>
+                        <div class="flex items-center gap-1.5 truncate text-[11px] leading-tight text-emerald-50/85">
+                            <Link href="/branches" class="truncate hover:text-white hover:underline">
+                                {{ branchLabel }}
+                            </Link>
+                            <span v-if="academicSession" class="opacity-60">•</span>
+                            <Link v-if="academicSession" href="/academics" class="shrink-0 hover:text-white hover:underline">
+                                {{ academicSession }}
+                            </Link>
+                        </div>
+                    </div>
                 </div>
 
                 <form class="relative mx-auto w-full max-w-xl" role="search" @submit.prevent="submitSearch">
@@ -536,9 +554,22 @@ onUnmounted(() => {
                     >
                         <Menu class="size-6" :stroke-width="2.25" />
                     </button>
-                    <div class="min-w-0 flex-1">
-                        <h1 class="truncate text-[15px] leading-tight font-bold text-white">{{ title }}</h1>
-                        <p class="truncate text-[11px] leading-tight text-emerald-50/80">{{ siteName }}</p>
+                    <Link href="/dashboard" class="shrink-0 transition hover:opacity-90" :aria-label="siteName">
+                        <AppLogo :size="30" :show-text="false" light />
+                    </Link>
+                    <div class="min-w-0 flex-1 pl-1">
+                        <Link href="/dashboard" class="block truncate text-[14px] leading-tight font-bold text-white hover:underline">
+                            {{ siteName }}
+                        </Link>
+                        <div class="flex items-center gap-1.5 truncate text-[11px] leading-tight text-emerald-50/85">
+                            <Link href="/branches" class="truncate hover:text-white hover:underline">
+                                {{ branchLabel }}
+                            </Link>
+                            <span v-if="academicSession" class="opacity-60">•</span>
+                            <Link v-if="academicSession" href="/academics" class="shrink-0 hover:text-white hover:underline">
+                                {{ academicSession }}
+                            </Link>
+                        </div>
                     </div>
                     <div class="flex shrink-0 overflow-hidden rounded border border-white/50 text-[10px] font-bold" role="group" aria-label="Language">
                         <button type="button" class="px-1.5 py-1" :class="lang === 'bn' ? 'bg-white text-[#006A4E]' : 'text-white'" @click="setLang('bn')">বাং</button>

@@ -58,10 +58,15 @@ class SchoolMetricsService
     /** @return list<array{key: string, label: string, value: float|int, format: string, href: string, hint: string}> */
     private function stats(CarbonImmutable $today): array
     {
-        $students = Student::query()->where('status', 'active')->count();
-        $staff = Employee::query()->where('status', 'active')->count();
-        if ($staff === 0) {
-            $staff = User::query()->whereIn('role', User::STAFF_ROLES)->count();
+        $schoolId = app(\App\Services\SchoolContext::class)->id();
+        $students = $schoolId ? Student::query()->where('status', 'active')->count() : 0;
+        $staff = $schoolId ? Employee::query()->where('status', 'active')->count() : 0;
+        if ($schoolId && $staff === 0) {
+            $staff = User::query()
+                ->whereNotNull('school_id')
+                ->where('school_id', $schoolId)
+                ->whereIn('role', User::STAFF_ROLES)
+                ->count();
         }
 
         $marked = Attendance::query()->whereDate('date', $today->toDateString())->count();
