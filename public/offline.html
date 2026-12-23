@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Offline</title>
+    <meta name="theme-color" content="#4f46e5">
+    <style>
+        :root { color-scheme: light dark; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+            font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: #f6f7fb; color: #0f172a; text-align: center;
+        }
+        .card { max-width: 380px; }
+        .icon {
+            width: 76px; height: 76px; margin: 0 auto 24px; border-radius: 24px; display: grid; place-items: center;
+            background: linear-gradient(135deg, #6366f1, #7c3aed); box-shadow: 0 12px 30px -8px rgba(99, 102, 241, .5);
+        }
+        h1 { margin: 0 0 8px; font-size: 22px; }
+        p { margin: 0 0 24px; line-height: 1.55; color: #64748b; font-size: 15px; }
+        button {
+            font: inherit; font-weight: 600; color: #fff; border: 0; border-radius: 14px; padding: 12px 22px; cursor: pointer;
+            background: linear-gradient(135deg, #6366f1, #7c3aed);
+        }
+        button:active { transform: scale(.97); }
+        @media (prefers-color-scheme: dark) {
+            body { background: #0b0f1a; color: #f1f5f9; }
+            p { color: #94a3b8; }
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="icon" aria-hidden="true">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m2 2 20 20M8.5 16.5a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M5 12.9a10 10 0 0 1 5.2-2.7M12 20h.01M22 8.8a15 15 0 0 0-8.4-3.7"/>
+            </svg>
+        </div>
+        <h1>You're offline</h1>
+        <p>This page hasn't been saved on your device yet. Pages you've already opened still work, and anything you create is queued and synced automatically when you're back online.</p>
+        <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+    <script>
+        window.addEventListener('online', function () { location.reload(); });
+    </script>
+</body>
+</html>

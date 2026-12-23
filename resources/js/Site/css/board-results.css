@@ -1,0 +1,147 @@
+.br-panel {
+    background: #fff;
+    padding: 18px 14px 24px;
+    margin: 10px 0 24px;
+    box-shadow: #000 0 0 3px;
+}
+
+.br-heading {
+    margin: 0 0 6px;
+    padding-bottom: 14px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    position: relative;
+}
+
+.br-heading::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 120px;
+    height: 2px;
+    background: #f15a22;
+    transform: translateX(-50%);
+}
+
+.br-heading::before {
+    content: "◆◆";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    color: #f15a22;
+    font-size: 10px;
+    letter-spacing: 1px;
+    line-height: 1;
+    background: #fff;
+    padding: 0 6px;
+    z-index: 1;
+}
+
+.br-sub {
+    text-align: center;
+    color: #6b7785;
+    font-size: 14px;
+    margin: 18px 0 20px;
+}
+
+.br-group {
+    margin-bottom: 22px;
+}
+
+.br-group:last-child {
+    margin-bottom: 0;
+}
+
+.br-group-title {
+    margin: 0 0 10px;
+    padding: 10px 14px;
+    background: #0b3d6e;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    border-radius: 4px 4px 0 0;
+}
+
+.br-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #cfcfcf;
+    border-top: none;
+}
+
+.br-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    font-size: 14px;
+    margin: 0;
+}
+
+.br-table th,
+.br-table td {
+    border: 1px solid #cfcfcf;
+    padding: 8px 10px;
+    text-align: center;
+    vertical-align: middle;
+    height: 46px;
+    line-height: 1.35;
+}
+
+.br-table thead th {
+    background: #eef5fb;
+    color: #0b3d6e;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.br-table tbody td {
+    color: #222;
+}
+
+.br-table tbody tr:nth-child(even) td {
+    background: #f9fbfd;
+}
+
+.br-year {
+    font-weight: 700;
+    color: #0b3d6e;
+}
+
+.br-percent {
+    display: inline-block;
+    min-width: 52px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: #e8f7ee;
+    color: #1a7a3c;
+    font-weight: 700;
+}
+
+.br-empty {
+    text-align: center;
+    color: #666;
+    background: #f8fafc;
+    border: 1px dashed #c5d0dc;
+    padding: 28px 12px;
+}
+
+@media (max-width: 575px) {
+    .br-heading {
+        font-size: 22px;
+    }
+
+    .br-table {
+        font-size: 12px;
+    }
+
+    .br-table th,
+    .br-table td {
+        padding: 6px;
+        height: 40px;
+    }
+}

@@ -1,0 +1,65 @@
+.t2-photo-gallery::after {
+    content: "";
+    display: block;
+    clear: both;
+}
+
+.t2-photo-gallery > h2 {
+    font-weight: bold;
+    font-size: 25px;
+    line-height: 1.3;
+    margin: 0 0 8px;
+}
+
+.t2-photo-gallery > hr {
+    margin: 0 0 12px;
+    border: 0;
+    border-top: 1px solid #ddd;
+}
+
+.t2-photo-gallery .gallery {
+    margin: 5px;
+    border: 1px solid #ccc;
+    float: left;
+    width: 335px;
+    height: 350px;
+    padding: 5px;
+    box-sizing: border-box;
+    background: #fff;
+    overflow: hidden;
+}
+
+.t2-photo-gallery .gallery:hover {
+    border: 1px solid #777;
+}
+
+.t2-photo-gallery .gallery img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    display: block;
+    margin: 0 0 10px;
+}
+
+.t2-photo-gallery .desc {
+    padding: 4px 8px;
+    margin: 0;
+    width: auto;
+    text-align: center;
+    line-height: 1.45;
+    font-size: 14px;
+}
+
+.t2-photo-empty {
+    clear: both;
+    text-align: center;
+    color: #666;
+}
+
+@media (max-width: 760px) {
+    .t2-photo-gallery .gallery {
+        float: none;
+        width: calc(100% - 10px);
+        height: auto;
+    }
+}

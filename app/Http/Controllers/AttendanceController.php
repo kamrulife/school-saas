@@ -1,0 +1,356 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Activity;
+use App\Models\Attendance;
+use App\Models\DeviceAttendance;
+use App\Models\Employee;
+use App\Models\StaffAttendance;
+use App\Models\Student;
+use App\Services\AttendanceNotifier;
+use App\Services\SiteSettings;
+use App\Services\SmsService;
+use App\Support\Lookups;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AttendanceController extends Controller
+{
+    public function index(Request $request, SiteSettings $settings): Response
+    {
+        $date = (string) $request->query('date', date('Y-m-d'));
+        $classId = (int) $request->query('class_id');
+        $sectionId = (int) $request->query('section_id');
+        $view = in_array($request->query('view'), ['students', 'staff'], true)
+            ? (string) $request->query('view')
+            : 'students';
+        $tab = in_array($request->query('tab'), ['present', 'absent', 'late', 'all'], true)
+            ? (string) $request->query('tab')
+            : 'all';
+
+        $students = Student::with(['section:id,name', 'schoolClass:id,name'])
+            ->where('status', 'active')
+            ->when($classId, fn ($q) => $q->where('school_class_id', $classId))
+            ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+            ->orderBy('school_class_id')
+            ->orderBy('section_id')
+            ->orderBy('roll_no')
+            ->orderBy('name')
+            ->get();
+
+        $attendance = $students->isNotEmpty()
+            ? Attendance::query()->where('date', $date)->whereIn('student_id', $students->pluck('id'))->get()->keyBy('student_id')
+            : collect();
+
+        $devices = $students->isNotEmpty()
+            ? DeviceAttendance::query()->where('date', $date)->whereIn('student_id', $students->pluck('id'))->get()->keyBy('student_id')
+            : collect();
+
+        $rows = $students->map(function (Student $s) use ($attendance, $devices) {
+            $att = $attendance->get($s->id);
+            $dev = $devices->get($s->id);
+            $status = $att?->status ?? ($dev ? 'present' : 'unmarked');
+            $in = $dev?->clock_in?->format('H:i') ?? ($att?->in_time ? substr((string) $att->in_time, 0, 5) : null);
+            $out = $dev?->clock_out?->format('H:i');
+
+            return [
+                'id' => $s->id,
+                'student_uid' => $s->student_uid,
+                'name' => $s->name,
+                'roll_no' => $s->roll_no,
+                'class_id' => $s->school_class_id,
+                'class_name' => $s->schoolClass?->name ?? 'Unassigned',
+                'section_name' => $s->section?->name,
+                'status' => $status,
+                'clock_in' => $in,
+                'clock_out' => $out,
+                'source' => $att?->source ?? ($dev ? 'device' : null),
+                'has_phone' => (bool) $s->guardianPhone(),
+            ];
+        });
+
+        $filterRows = function ($status) use ($rows) {
+            return match ($status) {
+                'present' => $rows->whereIn('status', ['present', 'late'])->values(),
+                'late' => $rows->where('status', 'late')->values(),
+                'absent' => $rows->whereIn('status', ['absent', 'unmarked'])->values(),
+                default => $rows->values(),
+            };
+        };
+
+        $activeRows = $filterRows($tab);
+
+        $byClass = $activeRows
+            ->groupBy(fn ($r) => ($r['class_name'] ?: 'Unassigned').($r['section_name'] ? ' — '.$r['section_name'] : ''))
+            ->map(function ($group, $label) {
+                $items = $group->values();
+
+                return [
+                    'label' => $label,
+                    'class_id' => $items->first()['class_id'] ?? null,
+                    'total' => $items->count(),
+                    'present' => $items->whereIn('status', ['present', 'late'])->count(),
+                    'late' => $items->where('status', 'late')->count(),
+                    'absent' => $items->whereIn('status', ['absent', 'unmarked'])->count(),
+                    'rows' => $items,
+                ];
+            })
+            ->values();
+
+        $present = $rows->whereIn('status', ['present', 'late'])->values();
+        $late = $rows->where('status', 'late')->values();
+        $absent = $rows->where('status', 'absent')->values();
+        $unmarked = $rows->where('status', 'unmarked')->values();
+
+        $employees = Employee::query()->where('status', 'active')->orderBy('name')->get();
+        $staffAtt = $employees->isNotEmpty()
+            ? StaffAttendance::query()->whereDate('date', $date)->whereIn('employee_id', $employees->pluck('id'))->get()->keyBy('employee_id')
+            : collect();
+        $staffDevices = $employees->isNotEmpty()
+            ? DeviceAttendance::query()->where('date', $date)->whereIn('employee_id', $employees->pluck('id'))->get()->keyBy('employee_id')
+            : collect();
+
+        $staffRows = $employees->map(function (Employee $e) use ($staffAtt, $staffDevices) {
+            $att = $staffAtt->get($e->id);
+            $dev = $staffDevices->get($e->id);
+            $status = $att?->status ?? ($dev ? 'present' : 'unmarked');
+            $in = $dev?->clock_in?->format('H:i')
+                ?? ($att?->in_time ? substr((string) $att->in_time, 0, 5) : null);
+            $out = $dev?->clock_out?->format('H:i')
+                ?? ($att?->out_time ? substr((string) $att->out_time, 0, 5) : null);
+
+            return [
+                'id' => $e->id,
+                'name' => $e->name,
+                'designation' => $e->designation,
+                'department' => $e->department,
+                'zk_user_id' => $e->zk_user_id,
+                'status' => $status,
+                'clock_in' => $in,
+                'clock_out' => $out,
+                'source' => $dev ? 'device' : ($att ? 'manual' : null),
+            ];
+        });
+
+        $staffFilter = match ($tab) {
+            'present' => $staffRows->whereIn('status', ['present', 'late'])->values(),
+            'late' => $staffRows->where('status', 'late')->values(),
+            'absent' => $staffRows->whereIn('status', ['absent', 'unmarked'])->values(),
+            default => $staffRows->values(),
+        };
+
+        return Inertia::render('Admin/Attendance/Index', [
+            'filters' => [
+                'date' => $date,
+                'class_id' => $classId ?: '',
+                'section_id' => $sectionId ?: '',
+                'tab' => $tab,
+                'view' => $view,
+            ],
+            'summary' => [
+                'total' => $rows->count(),
+                'present' => $present->count(),
+                'late' => $late->count(),
+                'absent' => $absent->count(),
+                'unmarked' => $unmarked->count(),
+            ],
+            'byClass' => $byClass,
+            'staffSummary' => [
+                'total' => $staffRows->count(),
+                'present' => $staffRows->whereIn('status', ['present', 'late'])->count(),
+                'late' => $staffRows->where('status', 'late')->count(),
+                'absent' => $staffRows->where('status', 'absent')->count(),
+                'unmarked' => $staffRows->where('status', 'unmarked')->count(),
+            ],
+            'staffRows' => $staffFilter,
+            'recentPunches' => DeviceAttendance::query()
+                ->with(['student:id,name,student_uid', 'employee:id,name'])
+                ->whereDate('date', $date)
+                ->orderByDesc('updated_at')
+                ->limit(15)
+                ->get()
+                ->map(fn (DeviceAttendance $d) => [
+                    'id' => $d->id,
+                    'user_id' => $d->user_id,
+                    'name' => $d->student?->name ?? $d->employee?->name ?? 'Unknown PIN',
+                    'person_type' => $d->person_type,
+                    'clock_in' => $d->clock_in?->format('H:i'),
+                    'clock_out' => $d->clock_out?->format('H:i'),
+                    'status' => $d->status,
+                    'device_sn' => $d->device_sn,
+                ]),
+            'settings' => [
+                'late_after' => $settings->get('attendance_late_after') ?: '09:00',
+                'sms_clock_in' => ($settings->get('attendance_sms_clock_in') ?? '1') !== '0',
+                'sms_clock_out' => ($settings->get('attendance_sms_clock_out') ?? '1') !== '0',
+                'sms_absent' => ($settings->get('attendance_sms_absent') ?? '1') !== '0',
+                'sms_configured' => app(SmsService::class)->isConfigured(),
+            ],
+            'lookups' => Lookups::many(['classes', 'sections']),
+        ]);
+    }
+
+    /** Simulate a ZK punch without Postman or a physical device. */
+    public function simulateDevice(Request $request, ZkTecoController $zk): RedirectResponse
+    {
+        $data = $request->validate([
+            'pin' => ['required', 'string', 'max:40'],
+            'time' => ['nullable', 'date'],
+        ]);
+
+        $time = ! empty($data['time'])
+            ? \Carbon\Carbon::parse($data['time'])
+            : now();
+
+        $row = $zk->applyPunch(trim($data['pin']), $time, 'ADMIN-TEST');
+
+        $who = $row->person_type === 'student'
+            ? 'Student'
+            : ($row->person_type === 'staff' ? 'Staff' : 'Unknown PIN');
+
+        $msg = $row->clock_out
+            ? "{$who} punch OK — Clock Out {$row->clock_out->format('H:i')}"
+            : "{$who} punch OK — Clock In {$row->clock_in?->format('H:i')}".($row->status === 'Late' ? ' (Late)' : '');
+
+        if ($row->person_type === 'unknown') {
+            return back()->with('error', 'Punch saved, but PIN matched no student/staff. Set ZKTeco PIN on the profile first. '.$msg);
+        }
+
+        Activity::record($request->user()->id, 'attendance.simulate', "Test device punch PIN {$data['pin']}");
+
+        return back()->with('success', $msg.' Check the list below.');
+    }
+
+    public function settings(Request $request, SiteSettings $settings): RedirectResponse
+    {
+        $data = $request->validate([
+            'late_after' => ['required', 'date_format:H:i'],
+            'sms_clock_in' => ['boolean'],
+            'sms_clock_out' => ['boolean'],
+            'sms_absent' => ['boolean'],
+        ]);
+
+        $settings->set([
+            'attendance_late_after' => $data['late_after'],
+            'attendance_sms_clock_in' => ($data['sms_clock_in'] ?? false) ? '1' : '0',
+            'attendance_sms_clock_out' => ($data['sms_clock_out'] ?? false) ? '1' : '0',
+            'attendance_sms_absent' => ($data['sms_absent'] ?? false) ? '1' : '0',
+        ]);
+
+        Activity::record($request->user()->id, 'attendance.settings', 'Updated attendance SMS / late settings');
+
+        return back()->with('success', 'Attendance settings saved.');
+    }
+
+    public function store(Request $request, SmsService $sms, AttendanceNotifier $notifier): RedirectResponse
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'notify' => ['boolean'],
+            'rows' => ['required', 'array', 'min:1'],
+            'rows.*.student_id' => ['required', 'exists:students,id'],
+            'rows.*.status' => ['required', 'in:present,absent,late,leave'],
+        ]);
+
+        foreach ($data['rows'] as $row) {
+            Attendance::updateOrCreate(
+                ['student_id' => $row['student_id'], 'date' => $data['date']],
+                ['status' => $row['status'], 'source' => 'manual', 'marked_by' => $request->user()->id],
+            );
+
+            if (($data['notify'] ?? false) && $row['status'] === 'absent') {
+                $student = Student::find($row['student_id']);
+                if ($student) {
+                    $notifier->notifyAbsent($student, $data['date']);
+                }
+            }
+        }
+
+        Activity::record($request->user()->id, 'attendance.saved', 'Saved attendance for '.$data['date']);
+
+        return back()->with('success', 'Attendance saved.');
+    }
+
+    /** Mark unmarked students absent for the day and optionally SMS parents. */
+    public function closeDay(Request $request, AttendanceNotifier $notifier): RedirectResponse
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'class_id' => ['nullable', 'exists:school_classes,id'],
+            'section_id' => ['nullable', 'exists:sections,id'],
+            'notify' => ['boolean'],
+        ]);
+
+        $students = Student::query()
+            ->where('status', 'active')
+            ->when(! empty($data['class_id']), fn ($q) => $q->where('school_class_id', $data['class_id']))
+            ->when(! empty($data['section_id']), fn ($q) => $q->where('section_id', $data['section_id']))
+            ->get();
+
+        $marked = Attendance::query()
+            ->where('date', $data['date'])
+            ->whereIn('student_id', $students->pluck('id'))
+            ->pluck('student_id')
+            ->all();
+
+        $count = 0;
+        foreach ($students as $student) {
+            if (in_array($student->id, $marked, true)) {
+                continue;
+            }
+
+            Attendance::create([
+                'student_id' => $student->id,
+                'date' => $data['date'],
+                'status' => 'absent',
+                'source' => 'manual',
+                'marked_by' => $request->user()->id,
+            ]);
+            $count++;
+
+            if ($data['notify'] ?? false) {
+                $notifier->notifyAbsent($student, $data['date']);
+            }
+        }
+
+        Activity::record($request->user()->id, 'attendance.close', "Marked {$count} absent for {$data['date']}");
+
+        return back()->with('success', "{$count} student(s) marked absent.".(($data['notify'] ?? false) ? ' SMS queued/sent.' : ''));
+    }
+
+    public function scan(Request $request, AttendanceNotifier $notifier): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:40'],
+            'date' => ['nullable', 'date'],
+        ]);
+
+        $uid = preg_replace('/^STU:/i', '', trim($data['code']));
+        $student = Student::where('student_uid', $uid)->orWhere('id', $uid)->first();
+
+        if (! $student) {
+            return back()->withErrors(['code' => 'No student matches that ID.']);
+        }
+
+        $date = $data['date'] ?? date('Y-m-d');
+        $now = now();
+        $late = $notifier->isLate($now);
+
+        Attendance::updateOrCreate(
+            ['student_id' => $student->id, 'date' => $date],
+            [
+                'status' => $late ? 'late' : 'present',
+                'source' => 'scan',
+                'in_time' => $now->format('H:i:s'),
+                'marked_by' => $request->user()->id,
+            ],
+        );
+
+        $notifier->notifyClockIn($student, $now, $late);
+
+        return back()->with('success', "Marked {$student->name} ".($late ? 'late' : 'present').'.');
+    }
+}

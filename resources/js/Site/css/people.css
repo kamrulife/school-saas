@@ -1,0 +1,174 @@
+/* People directories — same table style as teachers (20 per page) */
+.people-panel {
+    background: #fff;
+    padding: 18px 14px 24px;
+    margin: 10px 0 24px;
+    box-shadow: #000 0 0 3px;
+}
+
+.people-heading {
+    margin: 0 0 6px;
+    padding-bottom: 14px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    position: relative;
+}
+
+.people-heading::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 120px;
+    height: 2px;
+    background: #f15a22;
+    transform: translateX(-50%);
+}
+
+.people-heading::before {
+    content: "◆◆";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    color: #f15a22;
+    font-size: 10px;
+    letter-spacing: 1px;
+    line-height: 1;
+    background: #fff;
+    padding: 0 6px;
+    z-index: 1;
+}
+
+.people-meta {
+    text-align: center;
+    color: #666;
+    font-size: 13px;
+    margin: 16px 0 12px;
+}
+
+.people-table-wrap {
+    overflow-x: auto;
+}
+
+.people-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    font-size: 14px;
+    margin: 0;
+}
+
+.people-table th,
+.people-table td {
+    border: 1px solid #cfcfcf;
+    padding: 8px 10px;
+    text-align: center;
+    vertical-align: middle;
+    height: 56px;
+    line-height: 1.35;
+}
+
+.people-table thead th {
+    background: #0b3d6e;
+    color: #fff;
+    font-weight: 700;
+    white-space: nowrap;
+    height: 42px;
+    padding: 10px 8px;
+}
+
+.people-table tbody td {
+    color: #222;
+    background: #fff;
+}
+
+.people-phone a {
+    color: #222;
+    text-decoration: none;
+}
+
+.people-phone a:hover {
+    color: #0b3d6e;
+    text-decoration: underline;
+}
+
+.people-photo-cell img {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    object-position: top;
+    display: inline-block;
+    border: 1px solid #ddd;
+    background: #f5f5f5;
+}
+
+.people-empty {
+    color: #666;
+    height: auto !important;
+    padding: 20px 12px !important;
+}
+
+.people-pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+}
+
+.people-pager-btn,
+.people-pager-num {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #c5d0dc;
+    border-radius: 3px;
+    background: #fff;
+    color: #0b3d6e;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.people-pager-btn:hover:not(:disabled),
+.people-pager-num:hover {
+    background: #eef5fb;
+    border-color: #0b3d6e;
+}
+
+.people-pager-num.active {
+    background: #0b3d6e;
+    border-color: #0b3d6e;
+    color: #fff;
+}
+
+.people-pager-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 575px) {
+    .people-heading {
+        font-size: 22px;
+    }
+
+    .people-table {
+        font-size: 12px;
+    }
+
+    .people-table th,
+    .people-table td {
+        padding: 6px;
+        height: 48px;
+    }
+
+    .people-photo-cell img {
+        width: 34px;
+        height: 34px;
+    }
+}

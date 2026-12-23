@@ -1,0 +1,174 @@
+.courses-panel {
+    background: #fff;
+    padding: 22px 18px 28px;
+    margin: 12px 0 28px;
+    box-shadow: #000 0 0 3px;
+}
+
+.courses-heading {
+    margin: 0 0 6px;
+    padding-bottom: 14px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    position: relative;
+}
+
+.courses-heading::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 120px;
+    height: 2px;
+    background: #f15a22;
+    transform: translateX(-50%);
+}
+
+.courses-heading::before {
+    content: "◆◆";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    color: #f15a22;
+    font-size: 10px;
+    letter-spacing: 1px;
+    line-height: 1;
+    background: #fff;
+    padding: 0 6px;
+    z-index: 1;
+}
+
+.courses-sub {
+    text-align: center;
+    color: #6b7785;
+    font-size: 14px;
+    margin: 18px 0 22px;
+}
+
+.courses-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.course-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(11, 61, 110, 0.06);
+    display: flex;
+    flex-direction: column;
+    transition: transform .2s, box-shadow .2s;
+}
+
+.course-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 22px rgba(11, 61, 110, 0.12);
+}
+
+.course-card-media {
+    display: block;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: #e8eef5;
+}
+
+.course-card-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .35s;
+}
+
+.course-card:hover .course-card-media img {
+    transform: scale(1.04);
+}
+
+.course-card-body {
+    padding: 14px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.course-card-title {
+    margin: 0 0 14px;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    flex: 1;
+}
+
+.course-card-title a {
+    color: #0b3d6e;
+    text-decoration: none;
+}
+
+.course-card-title a:hover {
+    color: #f15a22;
+}
+
+.course-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.course-card-price {
+    color: #f15a22;
+    font-weight: 800;
+    font-size: 16px;
+}
+
+.course-card-price--free {
+    color: #0b3d6e;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.course-card-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    background: #0b3d6e;
+    color: #fff !important;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.course-card-btn:hover {
+    background: #f15a22;
+}
+
+.courses-empty {
+    text-align: center;
+    color: #6b7785;
+    padding: 40px 12px;
+}
+
+@media (max-width: 991px) {
+    .courses-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575px) {
+    .courses-heading {
+        font-size: 22px;
+    }
+
+    .courses-grid {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,183 @@
+<script setup>
+import { computed } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import SaasLayout from '../../Layouts/SaasLayout.vue';
+
+defineOptions({ layout: SaasLayout });
+defineProps({ packages: { type: Array, default: () => [] } });
+
+const c = computed(() => usePage().props.saasContent || {});
+</script>
+
+<template>
+    <Head :title="c.brand_name || 'স্কুল সফটওয়্যার'" />
+
+    <section class="hero">
+        <div class="saas-wrap hero-grid">
+            <div>
+                <span class="pill">{{ c.hero_badge }}</span>
+                <h1>{{ c.hero_title }}</h1>
+                <p>{{ c.hero_text }}</p>
+                <div class="hero-btns">
+                    <Link :href="c.hero_primary_href || '/checkout'" class="btn-solid lg">{{ c.hero_primary_label }}</Link>
+                    <a :href="c.hero_secondary_href" class="btn-ghost lg">{{ c.hero_secondary_label }}</a>
+                </div>
+            </div>
+            <div class="hero-art">
+                <img :src="c.hero_image_url || '/site/images/saas-hero-school.png'" alt="" class="hero-photo">
+            </div>
+        </div>
+    </section>
+
+    <section class="band">
+        <div class="saas-wrap">
+            <p class="eyebrow">{{ c.features_eyebrow }}</p>
+            <h2>{{ c.features_title }}</h2>
+            <div class="grid-3">
+                <article v-for="(item, i) in (c.features || [])" :key="i" class="tile">
+                    <span class="dot" />
+                    <h3>{{ item.title }}</h3>
+                    <p>{{ item.text }}</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="modules" class="band soft">
+        <div class="saas-wrap">
+            <p class="eyebrow">{{ c.modules_eyebrow }}</p>
+            <h2>{{ c.modules_title }}</h2>
+            <div class="mods">
+                <div v-for="(m, i) in (c.modules || [])" :key="i" class="mod">{{ m }}</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="band">
+        <div class="saas-wrap">
+            <p class="eyebrow">{{ c.steps_eyebrow }}</p>
+            <h2>{{ c.steps_title }}</h2>
+            <div class="steps">
+                <article v-for="(s, i) in (c.steps || [])" :key="i">
+                    <em>{{ s.num }}</em>
+                    <h3>{{ s.title }}</h3>
+                    <p>{{ s.text }}</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="demos" class="band soft">
+        <div class="saas-wrap">
+            <p class="eyebrow">{{ c.demos_eyebrow || 'ওয়েবসাইট ডেমো' }}</p>
+            <h2>{{ c.demos_title || 'চারটি ডিজাইন লাইভ দেখুন' }}</h2>
+            <div class="demos">
+                <article v-for="(d, i) in (c.demos || [])" :key="d.theme || i" class="demo">
+                    <a :href="d.href || `/demo/${d.theme}`" target="_blank" rel="noopener" class="demo-shot">
+                        <img :src="d.image" :alt="d.title" loading="lazy">
+                    </a>
+                    <div class="demo-body">
+                        <div>
+                            <h3>{{ d.title }}</h3>
+                            <p>{{ d.text }}</p>
+                        </div>
+                        <a
+                            :href="d.href || `/demo/${d.theme}`"
+                            target="_blank"
+                            rel="noopener"
+                            class="btn-solid demo-btn"
+                        >{{ c.demos_preview_label || 'প্রিভিউ' }}</a>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="pricing" class="band soft">
+        <div class="saas-wrap">
+            <p class="eyebrow">{{ c.pricing_eyebrow }}</p>
+            <h2>{{ c.pricing_title }}</h2>
+            <div v-if="packages.length" class="price-grid">
+                <article v-for="p in packages" :key="p.id" class="price">
+                    <h3>{{ p.name }}</h3>
+                    <strong>৳{{ Number(p.price).toLocaleString() }}</strong>
+                    <span>/ {{ p.billing_period }}</span>
+                    <p>{{ p.description }}</p>
+                    <Link :href="`/checkout?package=${p.slug}`" class="btn-solid">{{ c.buy_label || 'কিনুন' }}</Link>
+                </article>
+            </div>
+            <p v-else class="empty">{{ c.pricing_empty }}</p>
+            <p class="more"><Link href="/pricing">{{ c.pricing_more_label }}</Link></p>
+        </div>
+    </section>
+
+    <section id="faq" class="band">
+        <div class="saas-wrap narrow">
+            <p class="eyebrow">{{ c.faq_eyebrow }}</p>
+            <h2>{{ c.faq_title }}</h2>
+            <details v-for="(item, i) in (c.faqs || [])" :key="i">
+                <summary>{{ item.q }}</summary>
+                <p>{{ item.a }}</p>
+            </details>
+        </div>
+    </section>
+
+    <section class="cta">
+        <div class="saas-wrap">
+            <h2>{{ c.cta_title }}</h2>
+            <p>{{ c.cta_text }}</p>
+            <Link :href="c.cta_href || '/checkout'" class="btn-solid lg">{{ c.cta_label }}</Link>
+        </div>
+    </section>
+</template>
+
+<style scoped>
+.hero { padding: 54px 0 30px; background: radial-gradient(900px 420px at 80% 0%, #ede9fe, transparent 70%), linear-gradient(180deg, #fff, #f7f5ff); }
+.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 36px; align-items: center; }
+.pill { display: inline-block; background: #ede9fe; color: #6d28d9; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 6px 12px; }
+h1 { margin: 14px 0 10px; font-size: 42px; line-height: 1.25; color: #312e81; }
+.hero p { margin: 0; max-width: 520px; color: #4c1d95; font-size: 17px; line-height: 1.7; }
+.hero-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.btn-solid.lg, .btn-ghost.lg { height: 46px; padding: 0 18px; }
+.hero-art { min-height: 280px; }
+.hero-photo { display: block; width: 100%; height: 340px; object-fit: cover; border-radius: 28px; box-shadow: 0 24px 50px rgba(76,29,149,.16); }
+.band { padding: 56px 0; }
+.band.soft { background: linear-gradient(180deg, #f3e8ff, #fff 40%, #f8fafc); }
+.eyebrow { margin: 0; text-align: center; color: #7c3aed; font-weight: 800; letter-spacing: .04em; }
+h2 { margin: 8px 0 28px; text-align: center; font-size: 30px; color: #312e81; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tile, .price, .steps article { background: #fff; border: 1px solid #efeafc; border-radius: 18px; padding: 18px; box-shadow: 0 10px 30px rgba(76,29,149,.06); }
+.tile h3, .price h3, .steps h3 { margin: 8px 0 6px; color: #4c1d95; }
+.tile p, .price p, .steps p { margin: 0; color: #64748b; font-size: 14px; line-height: 1.6; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: linear-gradient(90deg, #7c3aed, #ec4899); }
+.mods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.mod { background: #fff; border-radius: 14px; padding: 16px 10px; text-align: center; font-weight: 800; color: #5b21b6; border: 1px solid #ede9fe; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.steps em { font-style: normal; font-weight: 900; color: #a78bfa; font-size: 22px; }
+.demos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.demo { overflow: hidden; background: #fff; border: 1px solid #efeafc; border-radius: 18px; box-shadow: 0 10px 30px rgba(76,29,149,.06); }
+.demo-shot { display: block; background: #f8fafc; }
+.demo-shot img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+.demo-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; }
+.demo-body h3 { margin: 0 0 4px; color: #4c1d95; font-size: 17px; }
+.demo-body p { margin: 0; color: #64748b; font-size: 14px; line-height: 1.5; }
+.demo-btn { flex-shrink: 0; height: 40px; padding: 0 14px; font-size: 14px; }
+.price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.price strong { display: block; font-size: 28px; color: #4c1d95; }
+.price span { color: #94a3b8; font-size: 13px; }
+.price .btn-solid { margin-top: 14px; }
+.more, .empty { text-align: center; margin-top: 16px; }
+.more a, .empty a { color: #6d28d9; font-weight: 800; }
+.narrow { max-width: 760px; }
+details { background: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid #efeafc; }
+summary { cursor: pointer; font-weight: 800; color: #312e81; }
+details p { margin: 8px 0 0; color: #64748b; }
+.cta { margin: 10px auto 0; width: min(1180px, calc(100% - 32px)); border-radius: 28px; padding: 42px 20px; text-align: center; color: #fff; background: linear-gradient(100deg, #6d28d9, #db2777); }
+.cta h2, .cta p { color: #fff; }
+.cta .btn-solid { background: #fff; color: #6d28d9; }
+@media (max-width: 900px) {
+    .hero-grid, .grid-3, .steps, .demos, .price-grid { grid-template-columns: 1fr; }
+    .mods { grid-template-columns: repeat(2, 1fr); }
+    h1 { font-size: 32px; }
+}
+</style>

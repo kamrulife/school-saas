@@ -1,0 +1,416 @@
+/* From the original design: index.html */
+.facebook-content iframe {
+                    width: 100%;
+                }
+
+.fbCard {
+    background: #fff;
+    border: 1px solid #dddfe2;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .08);
+    overflow: hidden;
+    line-height: 1.4;
+}
+
+.fbCard a {
+    text-decoration: none;
+}
+
+.fbCard-cover {
+    display: block;
+    height: 110px;
+    background: linear-gradient(135deg, #1877f2, #0b4fae) center / cover no-repeat;
+    position: relative;
+}
+
+.fbCard-cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .35));
+}
+
+.fbCard-profile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0 10px;
+    margin-top: -30px;
+    position: relative;
+    z-index: 1;
+}
+
+.fbCard-logo {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    background: #1877f2;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fbCard-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #fff;
+}
+
+.fbCard-logo .fa {
+    color: #fff;
+    font-size: 30px;
+}
+
+.fbCard-info {
+    min-width: 0;
+    margin-top: 6px;
+}
+
+.fbCard-name {
+    display: block;
+    color: #1c1e21;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+.fbCard-name .fa {
+    color: #1877f2;
+    font-size: 12px;
+}
+
+.fbCard-meta {
+    color: #65676b;
+    font-size: 12px;
+}
+
+.fbCard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+}
+
+.fbCard-btn {
+    flex: 1 1 110px;
+    text-align: center;
+    padding: 6px 4px;
+    border-radius: 6px;
+    background: #e4e6eb;
+    color: #050505 !important;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s;
+}
+
+.fbCard-btn:hover {
+    background: #d8dadf;
+}
+
+.fbCard-btn--primary {
+    background: #1877f2;
+    color: #fff !important;
+}
+
+.fbCard-btn--primary:hover {
+    background: #166fe5;
+}
+
+    .markermenu ul li a {
+        font-size: 15px;
+        font-weight: 400;
+        font-family: 'AdorshoLipi', sans-serif;
+    }
+
+    .desktop-header-menu-section,
+    .mobile-header-menu-section {
+        display: none;
+    }
+
+    a#Readmore2,
+    a#Readmore,
+    a#click {
+        display: none;
+    }
+
+.visitorBox {
+    width: 100%;
+    margin-bottom: 20px;
+    background: #fff;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.visitorBox-title {
+    margin: 0;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, var(--web-primary), var(--web-primary-light));
+    color: #fff;
+    font-size: 15px;
+    font-weight: bold;
+    text-align: center;
+    font-family: 'Siyam Rupali', Arial;
+}
+
+.visitorBox-title .fa {
+    margin-right: 4px;
+}
+
+.visitorBox-body {
+    padding: 14px 10px 12px;
+    text-align: center;
+}
+
+.visitorBox-label {
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 8px;
+}
+
+.visitorBox-label .fa {
+    color: var(--web-primary);
+    margin-right: 3px;
+}
+
+.visitorBox-digits {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    margin-bottom: 12px;
+}
+
+.visitorBox-digits span {
+    display: inline-block;
+    min-width: 26px;
+    padding: 6px 0;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #2b2b2b 0%, #2b2b2b 50%, #111 50%, #111 100%);
+    color: #fff;
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1.1;
+    box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.visitorBox-today {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #eef6f8;
+    border: 1px solid #d5e6eb;
+    font-size: 13px;
+    color: #333;
+}
+
+.visitorBox-today .fa {
+    color: var(--web-primary);
+    margin-right: 3px;
+}
+
+.visitorBox-today strong {
+    color: var(--web-primary);
+    font-size: 16px;
+}
+
+.t1-intro {
+    margin: 12px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.t1-intro-inner {
+    padding: 12px 14px 16px;
+}
+
+.t1-intro-body {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+.t1-intro-body img {
+    width: 160px;
+    max-width: 38%;
+    height: auto;
+    object-fit: cover;
+    flex: 0 0 auto;
+}
+
+.t1-intro-body p {
+    margin: 0 0 8px;
+    line-height: 1.6;
+    color: var(--web-text, #333);
+}
+
+.t1-intro-more {
+    color: var(--web-primary);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.t1-intro-more:hover {
+    text-decoration: underline;
+}
+
+.t1-home-strip .t1-strip-more,
+.t1-home-scholars .t1-strip-more {
+    display: inline-block;
+    margin: 8px 10px 4px;
+    color: var(--web-primary);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.t1-scholar-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 8px 10px 4px;
+}
+
+.t1-scholar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.t1-scholar img {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: 0 0 48px;
+    background: #eee;
+}
+
+.t1-scholar strong,
+.t1-scholar span {
+    display: block;
+    line-height: 1.3;
+}
+
+.t1-scholar span {
+    font-size: 12px;
+    color: #555;
+}
+
+.cornerBoxes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    background: #fff;
+    padding: 14px;
+    margin-top: 10px;
+}
+
+.cornerBox {
+    background: #eef7fb;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+}
+
+.cornerBox-title {
+    margin: 0;
+    padding: 7px 10px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: bold;
+    line-height: 1.4;
+    font-family: 'Siyam Rupali', Arial;
+}
+
+.cornerBox-title .fa {
+    font-size: 14px;
+    margin-right: 3px;
+}
+
+.cornerBox-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 10px 12px;
+}
+
+.cornerBox-icon {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+    flex: 0 0 80px;
+}
+
+.cornerBox-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+.cornerBox-list li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 21px;
+}
+
+.cornerBox-list li::before {
+    content: "\2713";
+    position: absolute;
+    left: 2px;
+    color: #333;
+}
+
+.cornerBox-list a {
+    color: #222;
+    text-decoration: none;
+}
+
+.cornerBox-list a:hover {
+    color: var(--web-primary);
+    text-decoration: underline;
+}
+
+/* Side-by-side home boxes: equal height, more-link pinned to bottom */
+.scServices {
+    align-items: stretch;
+}
+
+.scServices > .bottomLeftfoot {
+    display: flex;
+    flex-direction: column;
+}
+
+.scServices > .bottomLeftfoot > a#Readmore2 {
+    margin-top: auto;
+    align-self: flex-start;
+}
+
+@media (max-width: 575px) {
+    .cornerBoxes {
+        grid-template-columns: 1fr;
+    }
+
+    .t1-intro-body {
+        flex-direction: column;
+    }
+
+    .t1-intro-body img {
+        width: 100%;
+        max-width: none;
+    }
+
+    .t1-scholar-row {
+        grid-template-columns: 1fr;
+    }
+}

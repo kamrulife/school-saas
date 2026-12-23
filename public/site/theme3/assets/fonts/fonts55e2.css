@@ -1,0 +1,31 @@
+@font-face {
+  font-family: 'Glyphicons Halflings';
+  src: url('glyphicons-halflings-regular.eot');
+  src: url('glyphicons-halflings-regulard41d.eot?#iefix') format('embedded-opentype'),
+       url('glyphicons-halflings-regular.woff2') format('woff2'),
+       url('glyphicons-halflings-regular.woff') format('woff'),
+       url('glyphicons-halflings-regular.ttf') format('truetype'),
+       url('glyphicons-halflings-regular.svg#glyphicons_halflingsregular') format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'SolaimanLipi';
+  src: url('SolaimanLipi.woff') format('woff'),
+       url('SolaimanLipi.ttf') format('truetype'),
+       url('SolaimanLipi.svg#SolaimanLipi') format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'revicons';
+  src: url('revicons90c6.eot');
+  src: url('revicons90c6d41d.eot?#iefix') format('embedded-opentype'),
+       url('revicons90c6.woff') format('woff'),
+       url('revicons90c6.ttf') format('truetype'),
+       url('revicons90c6.svg#revicons') format('svg');
+  font-weight: normal;
+  font-style: normal;
+}

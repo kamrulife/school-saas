@@ -1,0 +1,62 @@
+/* CMS / notice detail pages — same boxed heading as Message.vue */
+.page-detail {
+    background: #fff;
+    padding: 10px;
+    margin: 10px 0 20px;
+    box-shadow: #000 0px 0px 3px;
+}
+
+.page-detail #allheadCaption {
+    margin: 0 0 12px;
+    line-height: 25.6px;
+}
+
+.page-detail .page-body {
+    font-size: 13px;
+    line-height: 21px;
+    color: #424242;
+    text-align: justify;
+    font-family: 'Siyam Rupali', Arial;
+}
+
+.page-detail .page-body::after {
+    content: "";
+    display: table;
+    clear: both;
+}
+
+.page-detail .page-photo {
+    float: left;
+    width: 260px;
+    max-width: 40%;
+    height: auto;
+    max-height: 300px;
+    object-fit: cover;
+    object-position: top;
+    margin: 0 15px 10px 0;
+}
+
+.page-detail .page-body p {
+    margin: 0 0 8px;
+}
+
+.page-detail .page-date {
+    color: #666;
+    font-size: 12px;
+    margin-bottom: 10px !important;
+}
+
+.page-detail .page-file {
+    margin-top: 12px !important;
+    text-align: left;
+}
+
+@media (max-width: 575px) {
+    .page-detail .page-photo {
+        float: none;
+        display: block;
+        width: 100%;
+        max-width: 260px;
+        margin: 0 auto 12px;
+    }
+}

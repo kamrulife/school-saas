@@ -1,0 +1,11 @@
+/* From the original design: downloads-post/index.html */
+header.page-heading { padding: 22px 0 0; }
+h1.heading-title { margin: 0; font-size: 22px; }
+.icn i {
+    font-size: 18px;
+    margin-right: 6px;
+    color: #0073aa;
+}
+.icn:hover i {
+    color: #d54e21;
+}

@@ -1,0 +1,224 @@
+/* Holiday list page */
+.holidays-panel {
+    background: #fff;
+    padding: 22px 18px 28px;
+    margin: 12px 0 28px;
+    box-shadow: #000 0 0 3px;
+}
+
+.holidays-heading {
+    margin: 0 0 6px;
+    padding-bottom: 14px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    position: relative;
+}
+
+.holidays-heading::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 120px;
+    height: 2px;
+    background: #f15a22;
+    transform: translateX(-50%);
+}
+
+.holidays-heading::before {
+    content: "◆◆";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    color: #f15a22;
+    font-size: 10px;
+    letter-spacing: 1px;
+    line-height: 1;
+    background: #fff;
+    padding: 0 6px;
+    z-index: 1;
+}
+
+.holidays-sub {
+    text-align: center;
+    color: #5a6775;
+    font-size: 13px;
+    line-height: 1.55;
+    margin: 18px auto 20px;
+    max-width: 720px;
+}
+
+.holidays-sub span {
+    color: #0b3d6e;
+    font-weight: 600;
+}
+
+.holidays-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    background: #f4f8fb;
+    border: 1px solid #d7dee7;
+    border-radius: 4px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+
+.holidays-bar label {
+    margin: 0;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-size: 13px;
+}
+
+.holidays-bar select {
+    min-width: 120px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #c5d0dc;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 14px;
+}
+
+.holidays-chip {
+    margin-left: auto;
+    background: #0b3d6e;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 999px;
+}
+
+.holidays-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #d7dee7;
+    border-radius: 4px;
+}
+
+.holidays-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin: 0;
+    background: #fff;
+}
+
+.holidays-table th,
+.holidays-table td {
+    border: 1px solid #d7dee7;
+    padding: 11px 12px;
+    vertical-align: middle;
+}
+
+.holidays-table thead th {
+    background: #0b3d6e;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.holidays-table tbody tr:nth-child(even) td {
+    background: #f8fafc;
+}
+
+.holidays-table tbody tr:hover td {
+    background: #eef5fb;
+}
+
+.holidays-table .col-sl {
+    width: 70px;
+    text-align: center;
+    font-weight: 600;
+    color: #0b3d6e;
+}
+
+.holidays-table .col-title {
+    text-align: left;
+}
+
+.holidays-name {
+    font-weight: 700;
+    color: #243447;
+}
+
+.holidays-table .col-date {
+    text-align: left;
+    color: #445;
+    font-size: 13px;
+}
+
+.holidays-from,
+.holidays-to {
+    display: inline-block;
+}
+
+.holidays-table .col-date .fa {
+    margin: 0 8px;
+    color: #f15a22;
+    font-size: 12px;
+}
+
+.holidays-table .col-days {
+    width: 110px;
+    text-align: center;
+}
+
+.holidays-days {
+    display: inline-block;
+    min-width: 36px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e8eef5;
+    color: #0b3d6e;
+    font-weight: 700;
+}
+
+.holidays-empty {
+    text-align: center;
+    color: #6b7785;
+    padding: 32px 12px !important;
+    font-style: italic;
+}
+
+.holidays-table tfoot td {
+    background: #0b3d6e;
+    color: #fff;
+    font-weight: 700;
+}
+
+.holidays-total-label {
+    text-align: right;
+    padding-right: 18px !important;
+}
+
+.holidays-total-value {
+    text-align: center;
+    font-size: 15px;
+    color: #ffd7c2 !important;
+}
+
+@media (max-width: 575px) {
+    .holidays-heading {
+        font-size: 22px;
+    }
+
+    .holidays-chip {
+        margin-left: 0;
+        width: 100%;
+        text-align: center;
+    }
+
+    .holidays-table .col-date .fa {
+        display: block;
+        margin: 6px 0;
+        text-align: center;
+    }
+}

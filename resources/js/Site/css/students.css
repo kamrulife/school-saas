@@ -1,0 +1,324 @@
+.students-panel {
+    background: #fff;
+    padding: 22px 18px 28px;
+    margin: 12px 0 28px;
+    box-shadow: #000 0 0 3px;
+}
+
+.students-heading {
+    margin: 0 0 6px;
+    padding-bottom: 14px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    position: relative;
+}
+
+.students-heading::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 120px;
+    height: 2px;
+    background: #f15a22;
+    transform: translateX(-50%);
+}
+
+.students-heading::before {
+    content: "◆◆";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    color: #f15a22;
+    font-size: 10px;
+    letter-spacing: 1px;
+        line-height: 1;
+    background: #fff;
+    padding: 0 6px;
+    z-index: 1;
+}
+
+.students-sub {
+    text-align: center;
+    color: #6b7785;
+    font-size: 14px;
+    margin: 18px 0 18px;
+}
+
+.students-filter {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    gap: 12px;
+    align-items: end;
+    background: #f4f8fb;
+    border: 1px solid #d7dee7;
+    border-radius: 4px;
+    padding: 14px;
+    margin-bottom: 16px;
+}
+
+.students-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334;
+}
+
+.students-field input,
+.students-field select {
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid #c5d0dc;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.students-field input:focus,
+.students-field select:focus {
+    outline: none;
+    border-color: #0b3d6e;
+    box-shadow: 0 0 0 2px rgba(11, 61, 110, 0.12);
+}
+
+.students-filter-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.students-btn {
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid #c5d0dc;
+    border-radius: 4px;
+    background: #fff;
+    color: #0b3d6e;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.students-btn--primary {
+    background: #0b3d6e;
+    border-color: #0b3d6e;
+    color: #fff;
+}
+
+.students-btn--primary:hover {
+    background: #072a4d;
+}
+
+.students-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.students-meta {
+    margin: 0;
+    color: #5a6775;
+    font-size: 13px;
+}
+
+.students-views {
+    display: flex;
+    gap: 6px;
+}
+
+.students-views button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid #c5d0dc;
+    border-radius: 4px;
+    background: #fff;
+    color: #0b3d6e;
+    cursor: pointer;
+}
+
+.students-views button.active {
+    background: #0b3d6e;
+    border-color: #0b3d6e;
+    color: #fff;
+}
+
+.students-list.is-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.students-list.is-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.student-card {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: 0 2px 8px rgba(11, 61, 110, 0.06);
+    transition: transform .2s, box-shadow .2s;
+}
+
+.student-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(11, 61, 110, 0.12);
+}
+
+.students-list.is-list .student-card {
+    flex-direction: row;
+    align-items: center;
+}
+
+.student-photo {
+    display: block;
+    height: 190px;
+    background: #e8eef5;
+    overflow: hidden;
+}
+
+.students-list.is-list .student-photo {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+}
+
+.student-photo img {
+        width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    display: block;
+}
+
+.student-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 10px 12px;
+    min-width: 0;
+}
+
+.students-list.is-list .student-info {
+    padding: 10px 14px;
+}
+
+.student-info strong {
+    color: #0b3d6e;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.student-info em {
+    font-style: normal;
+    color: #f15a22;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.student-info small {
+    color: #6b7785;
+    font-size: 11px;
+}
+
+.students-list.is-grid .student-info small {
+    display: none;
+}
+
+.students-empty {
+        text-align: center;
+    color: #6b7785;
+    background: #f8fafc;
+    border: 1px dashed #c5d0dc;
+    padding: 36px 12px;
+}
+
+.students-pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin-top: 20px;
+}
+
+.students-pager-btn,
+.students-pager-num {
+    min-width: 34px;
+    height: 34px;
+        padding: 0 10px;
+    border: 1px solid #c5d0dc;
+    border-radius: 3px;
+    background: #fff;
+    color: #0b3d6e;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.students-pager-num.active {
+    background: #0b3d6e;
+    border-color: #0b3d6e;
+    color: #fff;
+}
+
+.students-pager-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 1100px) {
+    .students-list.is-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .students-filter {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .students-filter-actions {
+        grid-column: 1 / -1;
+    }
+
+    .students-list.is-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575px) {
+    .students-heading {
+        font-size: 22px;
+    }
+
+    .students-filter {
+        grid-template-columns: 1fr;
+    }
+
+    .students-list.is-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    }

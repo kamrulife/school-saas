@@ -1,0 +1,7 @@
+/* From the original design: important-links/index.html */
+.imp_logo img {
+    max-height: 65px;
+    max-width: 120px;
+    margin-right: 8px;
+    margin-bottom: 5px;
+}

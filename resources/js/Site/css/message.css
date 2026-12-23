@@ -1,0 +1,48 @@
+.message-detail {
+    background: #fff;
+    padding: 10px;
+    margin: 10px 0 20px;
+    box-shadow: #000 0px 0px 3px;
+}
+
+.message-detail #allheadCaption {
+    margin: 0 0 12px;
+    line-height: 25.6px;
+}
+
+.message-detail .message-body {
+    font-size: 13px;
+    line-height: 21px;
+    color: #424242;
+    text-align: justify;
+    font-family: 'Siyam Rupali', Arial;
+}
+
+.message-detail .message-body::after {
+    content: "";
+    display: table;
+    clear: both;
+}
+
+.message-detail .message-photo {
+    float: left;
+    width: 260px;
+    height: 300px;
+    object-fit: cover;
+    object-position: top;
+    margin: 0 15px 10px 0;
+}
+
+.message-detail .message-body p {
+    margin: 0 0 8px;
+}
+
+@media (max-width: 575px) {
+    .message-detail .message-photo {
+        float: none;
+        display: block;
+        width: 100%;
+        max-width: 260px;
+        margin: 0 auto 12px;
+    }
+}

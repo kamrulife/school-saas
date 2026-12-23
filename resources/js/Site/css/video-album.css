@@ -1,0 +1,129 @@
+.gal-panel {
+    background: #fff;
+    padding: 18px 14px 24px;
+    margin: 10px 0 24px;
+    box-shadow: #000 0 0 3px;
+}
+
+.gal-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e8eef5;
+}
+
+.gal-heading {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+}
+
+.gal-heading--left {
+    text-align: left;
+}
+
+.gal-sub {
+    color: #6b7785;
+    font-size: 14px;
+    margin: 6px 0 0;
+}
+
+.gal-sub--left {
+    text-align: left;
+}
+
+.gal-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #0b3d6e;
+    border-radius: 4px;
+    background: #fff;
+    color: #0b3d6e !important;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+
+.gal-back:hover {
+    background: #0b3d6e;
+    color: #fff !important;
+}
+
+.vid-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.vid-card {
+    border: 1px solid #d7dee7;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.vid-frame {
+    position: relative;
+    width: 100%;
+    padding-top: 56.25%;
+    background: #0b3d6e;
+}
+
+.vid-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.vid-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 160px;
+    background: #f4f8fb;
+    color: #0b3d6e !important;
+    font-weight: 700;
+    text-decoration: none !important;
+}
+
+.vid-card h2 {
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0b3d6e;
+    font-family: 'Siyam Rupali', Arial, sans-serif;
+    line-height: 1.4;
+    border-top: 1px solid #e8eef5;
+}
+
+.gal-empty {
+    text-align: center;
+    color: #666;
+    background: #f8fafc;
+    border: 1px dashed #c5d0dc;
+    padding: 36px 12px;
+}
+
+@media (max-width: 700px) {
+    .gal-heading {
+        font-size: 20px;
+    }
+
+    .vid-grid {
+        grid-template-columns: 1fr;
+    }
+}

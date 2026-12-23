@@ -1,0 +1,41 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite",
+        "cap:sync": "npm run build && npx cap sync android",
+        "cap:open": "npx cap open android",
+        "android": "npm run cap:sync && npx cap open android",
+        "android:staff": "node -e \"require('fs').copyFileSync('capacitor.staff.config.json','capacitor.config.json')\" && npm run build && npx cap sync android && npx cap open android",
+        "android:student": "node -e \"require('fs').copyFileSync('capacitor.student.config.json','capacitor.config.json')\" && npm run build && npx cap sync android && npx cap open android"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.0.0",
+        "@vitejs/plugin-vue": "^6.0.10",
+        "axios": "^1.11.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^2.0.0",
+        "tailwindcss": "^4.0.0",
+        "vite": "^7.0.7",
+        "vite-plugin-pwa": "^2.0.0",
+        "workbox-core": "^7.4.1",
+        "workbox-expiration": "^7.4.1",
+        "workbox-precaching": "^7.4.1",
+        "workbox-routing": "^7.4.1",
+        "workbox-strategies": "^7.4.1"
+    },
+    "dependencies": {
+        "@capacitor/android": "^8.5.3",
+        "@capacitor/app": "^8.1.2",
+        "@capacitor/cli": "^8.5.3",
+        "@capacitor/core": "^8.5.3",
+        "@capacitor/splash-screen": "^8.0.2",
+        "@capacitor/status-bar": "^8.0.4",
+        "@inertiajs/vue3": "^2.3.29",
+        "lucide-vue-next": "^1.0.0",
+        "pinia": "^4.0.3",
+        "vue": "^3.5.43"
+    }
+}

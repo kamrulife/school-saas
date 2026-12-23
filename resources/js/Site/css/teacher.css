@@ -1,0 +1,43 @@
+/* From the original design: teachers/md-abdul-karim/index.html */
+.pinfo {
+    display: table;
+    width: 100%;
+    clear: both;
+  }
+
+  .pinfo ul {
+    padding: 0;
+    margin: 0;
+  }
+
+  .pinfo ul li {
+    list-style: none;
+    padding: 5px;
+    border-bottom: 1px solid #ddd8e5;
+    display: table;
+    width: 100%;
+  }
+
+  .pinfo ul li span {
+    color: #2c3e50;
+    font-weight: bold;
+    width: 188px;
+    float: left;
+  }
+
+  .pinfo ul li span i {
+    margin-right: 5px;
+  }
+
+  th {
+    background-color: #21699d;
+    color: #fff;
+  }
+
+  .red_color {
+    color: red;
+  }
+
+  img.img-responsive.img-thumbnail.teacher_pic {
+    min-height: 200px;
+  }
