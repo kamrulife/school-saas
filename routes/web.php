@@ -193,7 +193,10 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::put('/packages/{package}', [\App\Http\Controllers\Platform\PackageController::class, 'update'])->name('packages.update');
         Route::delete('/packages/{package}', [\App\Http\Controllers\Platform\PackageController::class, 'destroy'])->name('packages.destroy');
         Route::get('/schools', [\App\Http\Controllers\Platform\SchoolController::class, 'index'])->name('schools.index');
+        Route::put('/schools/{school}', [\App\Http\Controllers\Platform\SchoolController::class, 'update'])->name('schools.update');
         Route::post('/schools/{school}/status', [\App\Http\Controllers\Platform\SchoolController::class, 'updateStatus'])->name('schools.status');
+        Route::post('/schools/bulk-status', [\App\Http\Controllers\Platform\SchoolController::class, 'bulkStatus'])->name('schools.bulk-status');
+        Route::post('/schools/{school}/impersonate', [\App\Http\Controllers\Platform\SchoolController::class, 'impersonate'])->name('schools.impersonate');
         Route::get('/orders', [\App\Http\Controllers\Platform\OrderController::class, 'index'])->name('orders.index');
         Route::post('/orders/{order}/approve', [\App\Http\Controllers\Platform\OrderController::class, 'approve'])->name('orders.approve');
         Route::post('/orders/{order}/reject', [\App\Http\Controllers\Platform\OrderController::class, 'reject'])->name('orders.reject');
