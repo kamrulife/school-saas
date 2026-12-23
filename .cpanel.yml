@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/xeneex/school.xeneex.com/
+    - /bin/rsync -a --exclude='.git' --exclude='.env' --exclude='node_modules' --exclude='storage' ./ $DEPLOYPATH
