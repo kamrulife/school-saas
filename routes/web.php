@@ -294,6 +294,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/leave', [PortalController::class, 'leave'])->name('portal.leave');
         Route::get('/routine', [PortalController::class, 'routine'])->name('portal.routine');
         Route::get('/attendance', [PortalController::class, 'attendance'])->name('portal.attendance');
+        Route::get('/attendance-call/pending', [PortalController::class, 'pendingAttendanceCall'])->name('portal.attendance-call.pending');
         Route::get('/live-class', [PortalController::class, 'liveClass'])->name('portal.live');
         Route::get('/daily-attendance', [PortalController::class, 'dailyAttendance'])->name('portal.daily-attendance');
         Route::get('/results', [PortalController::class, 'results'])->name('portal.results');

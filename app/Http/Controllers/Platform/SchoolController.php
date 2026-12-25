@@ -49,7 +49,7 @@ class SchoolController extends Controller
 
         return Inertia::render('Platform/Schools/Index', [
             'schools' => $schools,
-            'packages' => Package::query()->orderBy('price_monthly')->get(['id', 'name']),
+            'packages' => Package::query()->orderBy('sort_order')->orderBy('price')->get(['id', 'name']),
             'filters' => ['q' => $search ?? ''],
         ]);
     }
@@ -117,7 +117,7 @@ class SchoolController extends Controller
         }
 
         $target = config('saas.path_tenancy', true)
-            ? url('/s/'.$school->slug.'/dashboard')
+            ? url('/dashboard')
             : rtrim($school->url(), '/').'/dashboard';
 
         return Inertia::location($target);

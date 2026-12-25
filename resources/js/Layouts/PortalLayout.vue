@@ -24,6 +24,7 @@ import ThemeToggle from '../Components/ThemeToggle.vue';
 import ToastContainer from '../Components/ToastContainer.vue';
 import InstallBanner from '../Components/InstallBanner.vue';
 import MessengerDock from '../Components/MessengerDock.vue';
+import AttendanceCallScreen from '../Components/AttendanceCallScreen.vue';
 import { portalActive, portalNav } from '../Utils/portalNav';
 import { useLayoutStore } from '../Stores/layout';
 import { useNetworkStore } from '../Stores/network';
@@ -318,6 +319,7 @@ onMounted(() => network.init());
         </nav>
 
         <MessengerDock />
+        <AttendanceCallScreen />
         <InstallBanner />
         <ToastContainer />
     </div>

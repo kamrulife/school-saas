@@ -50,13 +50,24 @@ function themeAllows(item) {
 }
 
 function visibleChildren(children) {
-    return children.flatMap((child) => {
+    const items = children.flatMap((child) => {
+        if (child.section) return [child];
         if (!themeAllows(child)) return [];
         if (child.children?.length) {
             const nested = child.children.filter((item) => canSee(item) && themeAllows(item));
             return nested.length ? [{ ...child, children: nested }] : [];
         }
         return canSee(child) ? [child] : [];
+    });
+
+    // Drop section headers that have no visible items before the next section or end.
+    return items.filter((item, idx) => {
+        if (!item.section) return true;
+        for (let i = idx + 1; i < items.length; i++) {
+            if (items[i].section) return false;
+            return true;
+        }
+        return false;
     });
 }
 
@@ -71,6 +82,21 @@ function canSee(item) {
     return !item.roles || item.roles.includes(user.value?.role);
 }
 
+function getBranchChildren() {
+    const current = branch.value;
+    const children = [];
+    if (current.can_view_all) {
+        children.push({ name: 'All branches', switchTo: 'all', active: !current.id });
+    }
+    for (const campus of current.available || []) {
+        children.push({ name: campus.name, switchTo: campus.id, active: current.id === campus.id });
+    }
+    if (user.value?.is_admin || (user.value?.permissions || []).includes('branches')) {
+        children.push({ name: 'Manage branches', href: '/branches' });
+    }
+    return children;
+}
+
 // Each user only sees modules their role permissions allow.
 const navItems = computed(() => {
     if (user.value?.is_portal) {
@@ -78,18 +104,14 @@ const navItems = computed(() => {
     }
 
     return sidebarNav.flatMap((item) => {
-        if (item.name === 'Branch list') {
-            const current = branch.value;
-            const children = [];
-            if (current.can_view_all) {
-                children.push({ name: 'All branches', switchTo: 'all', active: !current.id });
-            }
-            for (const campus of current.available || []) {
-                children.push({ name: campus.name, switchTo: campus.id, active: current.id === campus.id });
-            }
-            if (user.value?.is_admin || (user.value?.permissions || []).includes('branches')) {
-                children.push({ name: 'Manage branches', href: '/branches' });
-            }
+        if (item.name === 'Admin' && item.children?.length) {
+            const branchChildren = getBranchChildren();
+            const expanded = item.children.flatMap((child) =>
+                child.section === 'Branch list'
+                    ? (branchChildren.length ? [child, ...branchChildren] : [])
+                    : [child]
+            );
+            const children = visibleChildren(expanded);
             return children.length ? [{ ...item, children }] : [];
         }
 
@@ -131,22 +153,47 @@ function branchKey(item) {
     return item.name;
 }
 
-function isBranchOpen(item) {
-    const key = branchKey(item);
-    if (openBranches.value[key] !== undefined) return openBranches.value[key];
-    // A campus is always selected, so that must not force this list open.
-    if (item.name === 'Branch list') return false;
-    return isBranchActive(page.url, item);
+const activeHubName = ref(null);
+
+watch(() => page.url, () => {
+    activeHubName.value = null;
+});
+
+const activeHub = computed(() => {
+    if (!activeHubName.value) return null;
+    return navItems.value.find((item) => item.name === activeHubName.value && item.children?.length) ?? null;
+});
+
+const hubSections = computed(() => {
+    const hub = activeHub.value;
+    if (!hub) return [];
+    const sections = [];
+    let current = { title: hub.name, items: [] };
+
+    for (const child of hub.children) {
+        if (child.section) {
+            if (current.items.length) sections.push(current);
+            current = { title: child.section, items: [] };
+        } else if (child.children?.length) {
+            for (const nested of child.children) {
+                current.items.push({ ...nested, icon: nested.icon || child.icon || hub.icon });
+            }
+        } else {
+            current.items.push({ ...child, icon: child.icon || hub.icon });
+        }
+    }
+    if (current.items.length) sections.push(current);
+    return sections;
+});
+
+function openHub(item) {
+    activeHubName.value = item.name;
+    mobileOpen.value = false;
 }
 
-function toggleBranch(item) {
-    const key = branchKey(item);
-    if (layout.sidebarCollapsed && !mobileOpen.value) {
-        layout.toggleSidebar();
-        openBranches.value[key] = true;
-        return;
-    }
-    openBranches.value[key] = !isBranchOpen(item);
+function isHubActive(item) {
+    if (activeHubName.value) return activeHubName.value === item.name;
+    return isBranchActive(page.url, item);
 }
 
 const roleLabel = computed(() => t(({ admin: 'Administrator', teacher: 'Teacher', accountant: 'Accountant' })[user.value?.role] ?? 'Staff'));
@@ -243,68 +290,17 @@ onUnmounted(() => {
                                 :title="layout.sidebarCollapsed ? t(item.name) : undefined"
                                 class="group relative flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-[13px] font-medium transition"
                                 :class="[
-                                    isBranchActive(page.url, item)
+                                    isHubActive(item)
                                         ? 'bg-transparent text-white'
                                         : 'text-emerald-50/80 hover:bg-[#F42A41] hover:text-white',
                                     layout.sidebarCollapsed ? 'justify-center px-0' : '',
                                 ]"
-                                :aria-expanded="isBranchOpen(item)"
-                                @click="toggleBranch(item)"
+                                @click="openHub(item)"
                             >
-                                <span v-if="isBranchActive(page.url, item)" class="absolute top-1 bottom-1 left-0 w-1 bg-[#F42A41]" />
+                                <span v-if="isHubActive(item)" class="absolute top-1 bottom-1 left-0 w-1 bg-[#F42A41]" />
                                 <component :is="item.icon" class="size-4 shrink-0" />
                                 <span v-if="!layout.sidebarCollapsed" class="flex-1 truncate text-left">{{ t(item.name) }}</span>
-                                <ChevronDown
-                                    v-if="!layout.sidebarCollapsed"
-                                    class="size-4 shrink-0 text-emerald-100/70 transition-transform"
-                                    :class="isBranchOpen(item) ? 'rotate-180' : ''"
-                                />
                             </button>
-                            <div v-if="isBranchOpen(item) && !layout.sidebarCollapsed" class="mb-1 ml-4 space-y-0.5 border-l border-white/15 pl-2">
-                                <template v-for="child in item.children" :key="`${child.switchTo ?? child.href}-${child.name}`">
-                                    <button
-                                        v-if="child.switchTo !== undefined"
-                                        type="button"
-                                        class="relative flex w-full items-center px-3 py-1.5 text-left text-[13px] font-medium transition"
-                                        :class="child.active ? 'bg-transparent font-semibold text-white' : 'text-emerald-50/70 hover:bg-[#F42A41] hover:text-white'"
-                                        @click="switchBranch(child.switchTo)"
-                                    >
-                                        <span class="truncate">{{ t(child.name) }}</span>
-                                    </button>
-                                    <template v-else-if="child.children?.length">
-                                        <button
-                                            type="button"
-                                            class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] font-medium transition"
-                                            :class="isBranchActive(page.url, child) ? 'bg-transparent font-semibold text-white' : 'text-emerald-50/70 hover:bg-[#F42A41] hover:text-white'"
-                                            @click="toggleBranch(child)"
-                                        >
-                                            <span class="flex-1 truncate">{{ t(child.name) }}</span>
-                                            <ChevronDown class="size-3.5 shrink-0 transition-transform" :class="isBranchOpen(child) ? 'rotate-180' : ''" />
-                                        </button>
-                                        <div v-if="isBranchOpen(child)" class="ml-3 space-y-0.5 border-l border-white/15 pl-2">
-                                            <Link
-                                                v-for="nested in child.children"
-                                                :key="nested.href"
-                                                :href="nested.href"
-                                                class="flex items-center px-3 py-1.5 text-[13px] font-medium transition"
-                                                :class="isActive(page.url, nested.href) ? 'bg-transparent font-semibold text-white' : 'text-emerald-50/70 hover:bg-[#F42A41] hover:text-white'"
-                                            >
-                                                <span class="truncate">{{ t(nested.name) }}</span>
-                                            </Link>
-                                        </div>
-                                    </template>
-                                    <Link
-                                        v-else
-                                        :href="child.href"
-                                        class="relative flex items-center px-3 py-1.5 text-[13px] font-medium transition"
-                                        :class="isActive(page.url, child.href)
-                                            ? 'bg-transparent font-semibold text-white'
-                                            : 'text-emerald-50/70 hover:bg-[#F42A41] hover:text-white'"
-                                    >
-                                        <span class="truncate">{{ t(child.name) }}</span>
-                                    </Link>
-                                </template>
-                            </div>
                         </template>
                         <Link
                             v-else
@@ -357,17 +353,16 @@ onUnmounted(() => {
                             <button
                                 type="button"
                                 class="group relative flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-[13px] font-medium transition"
-                                :class="isBranchActive(page.url, item)
+                                :class="isHubActive(item)
                                     ? 'bg-transparent text-white'
                                     : 'text-emerald-50/80 hover:bg-[#F42A41] hover:text-white'"
-                                :aria-expanded="isBranchOpen(item)"
-                                @click="toggleBranch(item)"
+                                @click="openHub(item)"
                             >
+                                <span v-if="isHubActive(item)" class="absolute top-1 bottom-1 left-0 w-1 bg-[#F42A41]" />
                                 <component :is="item.icon" class="size-4 shrink-0" />
                                 <span class="flex-1 truncate text-left">{{ t(item.name) }}</span>
-                                <ChevronDown class="size-4 shrink-0 text-emerald-100/70 transition-transform" :class="isBranchOpen(item) ? 'rotate-180' : ''" />
                             </button>
-                            <div v-if="isBranchOpen(item)" class="mb-1 ml-4 space-y-0.5 border-l border-white/15 pl-2">
+                            <div v-if="false" class="mb-1 ml-4 space-y-0.5 border-l border-white/15 pl-2">
                                 <template v-for="child in item.children" :key="`m-${child.switchTo ?? child.href}-${child.name}`">
                                     <button
                                         v-if="child.switchTo !== undefined"
@@ -442,20 +437,11 @@ onUnmounted(() => {
             <!-- ============================ Desktop top navbar ============================ -->
             <header class="sticky top-0 z-20 hidden h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 border-b-4 border-[#F42A41] bg-[#006A4E] px-4 text-white lg:grid">
                 <div class="flex min-w-0 items-center gap-2.5">
-                    <button
-                        type="button"
-                        class="btn-icon size-10 shrink-0 text-white hover:bg-white/10 hover:text-white"
-                        :aria-label="layout.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-                        :aria-expanded="!layout.sidebarCollapsed"
-                        @click="layout.toggleSidebar()"
-                    >
-                        <Menu class="size-6" :stroke-width="2.25" />
-                    </button>
-                    <Link href="/dashboard" class="shrink-0 transition hover:opacity-90" :aria-label="siteName">
+                    <Link href="/dashboard" class="shrink-0 transition hover:opacity-90" :aria-label="siteName" @click="activeHubName = null">
                         <AppLogo :size="32" :show-text="false" light />
                     </Link>
                     <div class="min-w-0">
-                        <Link href="/dashboard" class="block max-w-52 truncate text-sm leading-tight font-bold tracking-wide text-white hover:underline">
+                        <Link href="/dashboard" class="block max-w-52 truncate text-sm leading-tight font-bold tracking-wide text-white hover:underline" @click="activeHubName = null">
                             {{ siteName }}
                         </Link>
                         <div class="flex items-center gap-1.5 truncate text-[11px] leading-tight text-emerald-50/85">
@@ -536,7 +522,7 @@ onUnmounted(() => {
                         <div class="my-1 h-px bg-slate-100 dark:bg-white/5" />
                         <Link href="/profile" class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"><User class="size-4" /> {{ t('Profile') }}</Link>
                         <Link href="/app-qr" class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"><QrCode class="size-4" /> {{ t('App QR login') }}</Link>
-                        <Link v-if="user.is_admin" href="/settings/general" class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"><Settings class="size-4" /> {{ t('General Settings') }}</Link>
+                        <button v-if="user.is_admin" type="button" class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5" @click="openHub({ name: 'Settings' })"><Settings class="size-4" /> {{ t('Settings') }}</button>
                         <button type="button" class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10" @click="logout"><LogOut class="size-4" /> {{ t('Sign out') }}</button>
                     </Dropdown>
                 </div>
@@ -547,18 +533,18 @@ onUnmounted(() => {
                 <div class="flex h-14 items-center gap-1 px-2">
                     <button
                         type="button"
-                        class="btn-icon shrink-0 text-white hover:bg-white/10 hover:text-white"
+                        class="btn-icon hidden shrink-0 text-white hover:bg-white/10 hover:text-white md:inline-flex"
                         aria-label="Open menu"
                         :aria-expanded="mobileOpen"
                         @click="toggleMobile"
                     >
                         <Menu class="size-6" :stroke-width="2.25" />
                     </button>
-                    <Link href="/dashboard" class="shrink-0 transition hover:opacity-90" :aria-label="siteName">
+                    <Link href="/dashboard" class="shrink-0 transition hover:opacity-90" :aria-label="siteName" @click="activeHubName = null">
                         <AppLogo :size="30" :show-text="false" light />
                     </Link>
                     <div class="min-w-0 flex-1 pl-1">
-                        <Link href="/dashboard" class="block truncate text-[14px] leading-tight font-bold text-white hover:underline">
+                        <Link href="/dashboard" class="block truncate text-[14px] leading-tight font-bold text-white hover:underline" @click="activeHubName = null">
                             {{ siteName }}
                         </Link>
                         <div class="flex items-center gap-1.5 truncate text-[11px] leading-tight text-emerald-50/85">
@@ -575,7 +561,6 @@ onUnmounted(() => {
                         <button type="button" class="px-1.5 py-1" :class="lang === 'bn' ? 'bg-white text-[#006A4E]' : 'text-white'" @click="setLang('bn')">বাং</button>
                         <button type="button" class="px-1.5 py-1" :class="lang === 'en' ? 'bg-white text-[#006A4E]' : 'text-white'" @click="setLang('en')">EN</button>
                     </div>
-                    <NetworkBadge compact />
                     <ThemeToggle />
                     <Dropdown width="w-56">
                         <template #trigger="{ toggle }">
@@ -590,7 +575,7 @@ onUnmounted(() => {
                         </div>
                         <div class="my-1 h-px bg-slate-100 dark:bg-white/5" />
                         <Link href="/profile" class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"><User class="size-4" /> {{ t('Profile') }}</Link>
-                        <Link v-if="user.is_admin" href="/settings/general" class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5"><Settings class="size-4" /> {{ t('General Settings') }}</Link>
+                        <button v-if="user.is_admin" type="button" class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5" @click="openHub({ name: 'Settings' })"><Settings class="size-4" /> {{ t('Settings') }}</button>
                         <button type="button" class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10" @click="logout"><LogOut class="size-4" /> {{ t('Sign out') }}</button>
                     </Dropdown>
                 </div>
@@ -605,24 +590,73 @@ onUnmounted(() => {
             </Transition>
 
             <!-- ================================ Content ================================ -->
-            <main class="flex-1 px-3 pt-3 pb-8 lg:px-5 lg:pt-4">
+            <main class="flex-1 px-3 pt-3 pb-24 lg:px-5 lg:pt-4 lg:pb-8">
                 <div class="mx-auto max-w-7xl">
                     <Transition name="page" mode="out-in">
-                        <div :key="page.component"><slot /></div>
+                        <div v-if="activeHub" :key="`hub-${activeHub.name}`" class="space-y-6">
+                            <div class="flex items-center justify-between border-b border-[#d5e0d8] pb-3 dark:border-white/10">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex size-10 items-center justify-center rounded-xl bg-[#006a4e]/10 text-[#006a4e] dark:bg-emerald-500/15 dark:text-emerald-300">
+                                        <component :is="activeHub.icon" class="size-5" />
+                                    </div>
+                                    <div>
+                                        <h1 class="text-lg font-bold text-slate-900 dark:text-white">{{ t(activeHub.name) }}</h1>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ t('Select a module to continue') }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-for="section in hubSections" :key="section.title" class="space-y-3">
+                                <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                                    {{ t(section.title) }}
+                                </h2>
+                                <div class="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+                                    <template v-for="card in section.items" :key="`${card.switchTo ?? card.href}-${card.name}`">
+                                        <button
+                                            v-if="card.switchTo !== undefined"
+                                            type="button"
+                                            class="group flex cursor-pointer flex-col justify-between rounded-xl border bg-white p-2.5 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006a4e]/40 hover:shadow-md sm:p-4 dark:bg-[#13201b] dark:hover:border-emerald-500/40"
+                                            :class="card.active ? 'border-[#006a4e] ring-1 ring-[#006a4e]/25 dark:border-emerald-500' : 'border-[#d5e0d8] dark:border-white/10'"
+                                            @click="switchBranch(card.switchTo); activeHubName = null"
+                                        >
+                                            <div class="hidden size-8 items-center justify-center rounded-lg bg-[#006a4e]/10 text-[#006a4e] transition duration-200 group-hover:bg-[#006a4e] group-hover:text-white sm:flex sm:size-10 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                                <component :is="card.icon" class="size-4 sm:size-5" />
+                                            </div>
+                                            <div class="sm:mt-3">
+                                                <p class="line-clamp-2 text-xs leading-tight font-semibold text-slate-900 sm:text-sm dark:text-white">{{ t(card.name) }}</p>
+                                                <p class="mt-1 hidden line-clamp-2 text-xs text-slate-500 sm:block dark:text-slate-400">{{ t(section.title) }}</p>
+                                            </div>
+                                        </button>
+                                        <Link
+                                            v-else
+                                            :href="card.href"
+                                            class="group flex-col justify-between rounded-xl border bg-white p-2.5 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006a4e]/40 hover:shadow-md sm:p-4 dark:bg-[#13201b] dark:hover:border-emerald-500/40"
+                                            :class="[
+                                                card.hideOnMobile ? 'hidden md:flex' : 'flex',
+                                                isActive(page.url, card.href) ? 'border-[#006a4e] ring-1 ring-[#006a4e]/25 dark:border-emerald-500' : 'border-[#d5e0d8] dark:border-white/10',
+                                            ]"
+                                            @click="activeHubName = null"
+                                        >
+                                            <div class="hidden size-8 items-center justify-center rounded-lg bg-[#006a4e]/10 text-[#006a4e] transition duration-200 group-hover:bg-[#006a4e] group-hover:text-white sm:flex sm:size-10 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                                <component :is="card.icon" class="size-4 sm:size-5" />
+                                            </div>
+                                            <div class="sm:mt-3">
+                                                <p class="line-clamp-2 text-xs leading-tight font-semibold text-slate-900 sm:text-sm dark:text-white">{{ t(card.name) }}</p>
+                                                <p class="mt-1 hidden line-clamp-2 text-xs text-slate-500 sm:block dark:text-slate-400">{{ t(section.title) }}</p>
+                                            </div>
+                                        </Link>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else :key="page.component"><slot /></div>
                     </Transition>
                 </div>
             </main>
 
-            <!-- Footer: always at the bottom of the screen; the credit is editable in General Settings -->
-            <footer class="border-t border-[#d5e0d8] bg-white px-4 pt-3 pb-28 lg:px-5 lg:pb-3 dark:border-white/10 dark:bg-transparent">
-                <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-1 sm:flex-row">
-                    <FooterCredit side="left" />
-                    <FooterCredit side="right" class="sm:ml-auto" />
-                </div>
-            </footer>
         </div>
 
-        <BottomNav :menu-open="mobileOpen" @menu="toggleMobile" />
+        <BottomNav :menu-open="mobileOpen" :active-hub="activeHubName" @menu="toggleMobile" @hub="(name) => { activeHubName = name; mobileOpen = false; }" />
         <MessengerDock />
         <InstallBanner />
         <ToastContainer />

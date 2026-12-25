@@ -1,17 +1,15 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import {
     Building2,
     CreditCard,
     LayoutDashboard,
     LogOut,
-    Menu,
     MonitorPlay,
     Package,
     Receipt,
     PanelsTopLeft,
-    X,
 } from 'lucide-vue-next';
 import ToastContainer from '../Components/ToastContainer.vue';
 
@@ -20,16 +18,15 @@ const user = computed(() => page.props.auth?.user);
 const brand = computed(() => page.props.saasContent || {});
 const tabIcon = computed(() => brand.value.favicon_url || brand.value.logo_url || '');
 const flash = computed(() => page.props.flash || {});
-const open = ref(false);
 
 const links = [
-    { href: '/platform', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-    { href: '/platform/schools', label: 'Schools', icon: Building2 },
-    { href: '/platform/packages', label: 'Packages', icon: Package },
-    { href: '/platform/orders', label: 'Orders', icon: Receipt },
-    { href: '/platform/billing', label: 'পেমেন্ট ও এসএমএস', icon: CreditCard },
-    { href: '/platform/frontend', label: 'SaaS site', icon: PanelsTopLeft },
-    { href: '/platform/demos', label: 'Demos', icon: MonitorPlay },
+    { href: '/platform', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard, exact: true },
+    { href: '/platform/schools', label: 'Schools', shortLabel: 'Schools', icon: Building2 },
+    { href: '/platform/packages', label: 'Packages', shortLabel: 'Packages', icon: Package },
+    { href: '/platform/orders', label: 'Orders', shortLabel: 'Orders', icon: Receipt },
+    { href: '/platform/billing', label: 'পেমেন্ট ও এসএমএস', shortLabel: 'পেমেন্ট', icon: CreditCard },
+    { href: '/platform/frontend', label: 'SaaS site', shortLabel: 'SaaS', icon: PanelsTopLeft },
+    { href: '/platform/demos', label: 'Demos', shortLabel: 'Demos', icon: MonitorPlay },
 ];
 
 const current = computed(() => page.url.split('?')[0]);
@@ -76,40 +73,37 @@ function active(link) {
             </div>
         </aside>
 
-        <div v-if="open" class="fixed inset-0 z-40 bg-slate-950/50 lg:hidden" @click="open = false" />
-        <aside v-if="open" class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-950 text-slate-300 lg:hidden">
-            <div class="flex items-center justify-between gap-3 px-5 py-4">
-                <img v-if="brand.logo_url" :src="brand.logo_url" alt="" class="h-10 max-w-[11rem] object-contain object-left">
-                <div v-else class="truncate text-sm font-bold text-white">{{ brand.brand_name || 'স্কুল সফটওয়্যার' }}</div>
-                <button type="button" class="rounded-lg p-1 text-slate-300" @click="open = false"><X class="size-5" /></button>
-            </div>
-            <nav class="space-y-1 px-3">
+        <div class="lg:pl-64">
+            <header class="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-slate-900/90 lg:hidden">
+                <div class="text-sm font-bold">Super Admin</div>
+                <Link href="/platform/logout" method="post" as="button" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">
+                    <LogOut class="size-4" /> Logout
+                </Link>
+            </header>
+            <div v-if="flash.success" class="bg-emerald-50 px-4 py-2 text-center text-sm text-emerald-800">{{ flash.success }}</div>
+            <div v-if="flash.error" class="bg-rose-50 px-4 py-2 text-center text-sm text-rose-800">{{ flash.error }}</div>
+            <main class="mx-auto max-w-6xl px-4 py-6 pb-20 sm:px-6 lg:py-8 lg:pb-8">
+                <slot />
+            </main>
+        </div>
+
+        <nav
+            aria-label="Mobile navigation"
+            class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/10 dark:bg-slate-900/95 lg:hidden"
+        >
+            <div class="grid grid-cols-7 gap-0.5 px-1 py-1.5">
                 <Link
                     v-for="l in links"
                     :key="l.href"
                     :href="l.href"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium"
-                    :class="active(l) ? 'bg-white/10 text-white' : 'text-slate-300'"
-                    @click="open = false"
+                    class="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[10px] font-medium leading-tight transition"
+                    :class="active(l) ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5'"
                 >
-                    <component :is="l.icon" class="size-4" />
-                    {{ l.label }}
+                    <component :is="l.icon" class="size-4 shrink-0" />
+                    <span class="w-full truncate text-center">{{ l.shortLabel || l.label }}</span>
                 </Link>
-            </nav>
-        </aside>
-
-        <div class="lg:pl-64">
-            <header class="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-slate-900/90 lg:hidden">
-                <button type="button" class="rounded-lg p-1.5" @click="open = true"><Menu class="size-5" /></button>
-                <div class="text-sm font-bold">Super Admin</div>
-                <Link href="/platform/logout" method="post" as="button" class="text-sm text-slate-500">Logout</Link>
-            </header>
-            <div v-if="flash.success" class="bg-emerald-50 px-4 py-2 text-center text-sm text-emerald-800">{{ flash.success }}</div>
-            <div v-if="flash.error" class="bg-rose-50 px-4 py-2 text-center text-sm text-rose-800">{{ flash.error }}</div>
-            <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
-                <slot />
-            </main>
-        </div>
+            </div>
+        </nav>
         <ToastContainer />
     </div>
 </template>

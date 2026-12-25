@@ -1,1 +1,0 @@
-import{p as t,B as s,C as a,G as r,x as o,D as c}from"./index-BOubW6B2.js";const i={__name:"PageStyle",props:{css:{type:String,required:!0}},setup(e){return(n,p)=>(t(),s(c("style"),null,{default:a(()=>[r(o(e.css),1)]),_:1}))}};export{i as _};

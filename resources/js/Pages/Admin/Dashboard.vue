@@ -253,21 +253,21 @@ const feeTone = { paid: '#1B7A3A', partial: '#B8860B', unpaid: '#C2410C' };
                 <p class="text-[11px] text-slate-500">{{ t('Quick access') }}</p>
             </div>
         </header>
-        <div class="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-2 gap-2 p-2.5 sm:gap-2.5 sm:p-3 xl:grid-cols-4">
             <Link
                 v-for="(item, index) in modules"
                 :key="item.href + item.name"
                 :href="item.href"
-                class="group flex items-center gap-3 rounded border border-[#e4eee8] bg-white px-3 py-2.5 transition hover:border-[#006A4E] hover:bg-[#f4faf6] dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+                class="group flex items-center gap-2 rounded border border-[#e4eee8] bg-white px-2 py-2 transition hover:border-[#006A4E] hover:bg-[#f4faf6] sm:gap-3 sm:px-3 sm:py-2.5 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
             >
-                <span class="flex size-9 shrink-0 items-center justify-center text-white" :style="{ background: tileColors[index % tileColors.length] }">
-                    <component :is="icons[item.name] || School" class="size-4" />
+                <span class="flex size-7 shrink-0 items-center justify-center rounded text-white sm:size-9" :style="{ background: tileColors[index % tileColors.length] }">
+                    <component :is="icons[item.name] || School" class="size-3.5 sm:size-4" />
                 </span>
                 <span class="min-w-0 flex-1 text-left">
-                    <span class="block truncate text-sm font-semibold text-[#06382c] dark:text-white">{{ t(item.name) }}</span>
-                    <span class="block truncate text-[11px] text-slate-500">{{ t(item.hint) }}</span>
+                    <span class="block truncate text-xs font-semibold text-[#06382c] sm:text-sm dark:text-white">{{ t(item.name) }}</span>
+                    <span class="block truncate text-[10px] text-slate-500 sm:text-[11px]">{{ t(item.hint) }}</span>
                 </span>
-                <span class="text-sm font-bold tabular-nums text-[#006A4E] dark:text-emerald-300">{{ item.count }}</span>
+                <span class="shrink-0 text-xs font-bold tabular-nums text-[#006A4E] sm:text-sm dark:text-emerald-300">{{ item.count }}</span>
             </Link>
         </div>
     </section>

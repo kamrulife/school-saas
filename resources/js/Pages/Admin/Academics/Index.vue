@@ -140,19 +140,20 @@ function remove(row) {
     </PageHeader>
 
     <!-- Tabs -->
-    <div class="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist">
+    <div class="mb-4 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:gap-2" role="tablist">
         <button
             v-for="t in tabs"
             :key="t.key"
             type="button"
             role="tab"
             :aria-selected="active === t.key"
-            class="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition active:scale-95"
+            class="inline-flex min-w-0 w-full cursor-pointer items-center justify-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold transition active:scale-95 sm:w-auto sm:shrink-0 sm:gap-2 sm:px-4 sm:text-sm"
             :class="active === t.key ? 'border-transparent bg-brand-600 text-white shadow-md shadow-brand-500/25' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/10'"
             @click="active = t.key"
         >
-            <component :is="t.icon" class="size-4" /> {{ t.label }}
-            <span class="rounded-full bg-black/10 px-1.5 text-[11px] dark:bg-white/15">{{ counts[t.key] }}</span>
+            <component :is="t.icon" class="size-3.5 shrink-0 sm:size-4" />
+            <span class="truncate">{{ t.label }}</span>
+            <span class="shrink-0 rounded-full bg-black/10 px-1.5 text-[10px] sm:text-[11px] dark:bg-white/15">{{ counts[t.key] }}</span>
         </button>
     </div>
 

@@ -150,6 +150,21 @@ class PortalController extends Controller
         });
     }
 
+    public function pendingAttendanceCall(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $ctx = $this->portal->resolve($request);
+        $student = $ctx['student'] ?? null;
+        if (! $student) {
+            return response()->json(['call' => null]);
+        }
+
+        $schoolId = (int) ($student->school_id ?? $request->user()?->school_id ?? 0);
+        $key = "attendance_call:{$schoolId}:{$student->id}";
+        $call = \Illuminate\Support\Facades\Cache::pull($key);
+
+        return response()->json(['call' => $call]);
+    }
+
     public function liveClass(Request $request): Response
     {
         return $this->page($request, 'live', 'Portal/LiveClass', function ($student) {
