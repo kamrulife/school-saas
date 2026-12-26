@@ -149,8 +149,8 @@ class PrintController extends Controller
                     'email' => (string) ($e->email ?: '—'),
                     'staff_id' => $code,
                     'photo_url' => WebUploads::url($e->photo),
-                    'barcode' => $barcode->render($code, 2, 40),
-                    'qr' => $qr->render(url('/teachers/'.$e->id), 180),
+                    'barcode' => $barcode->render(url('/teachers/'.$e->id), 2, 40),
+                    'qr' => $qr->render($code, 180),
                 ];
             })->values(),
         ]);
@@ -717,8 +717,8 @@ class PrintController extends Controller
             'class_label' => $classLabel !== '' ? $classLabel : 'Student',
             'blood_group' => (string) ($s->blood_group ?: '—'),
             'photo_url' => $s->photoUrl(),
-            'barcode' => $barcode->render($uid !== '' ? $uid : (string) $s->id, 2, 40),
-            'qr' => $qr->render(url('/id/'.$uid), 180),
+            'barcode' => $barcode->render(url('/id/'.$uid), 2, 40),
+            'qr' => $qr->render($uid !== '' ? $uid : (string) $s->id, 180),
         ];
     }
 

@@ -12,7 +12,7 @@ const page = usePage();
 // The credit is plain text. `{icon}` is replaced by the favicon, shown inline (never raw HTML).
 const text = computed(() => (props.side === 'left' ? page.props.site?.footer_credit_left : page.props.site?.footer_credit) ?? '');
 const parts = computed(() => text.value.split('{icon}'));
-const icon = computed(() => page.props.site?.footer_icon_url || '/images/surokkha.png');
+const icon = '/icons/xeneex-logo.png';
 </script>
 
 <template>

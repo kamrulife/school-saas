@@ -11,7 +11,6 @@ import InstallBanner from '../Components/InstallBanner.vue';
 import NetworkBadge from '../Components/NetworkBadge.vue';
 import ThemeToggle from '../Components/ThemeToggle.vue';
 import ToastContainer from '../Components/ToastContainer.vue';
-import MessengerDock from '../Components/MessengerDock.vue';
 import { useAdminLang } from '../Utils/adminLang';
 import { adminLogoUrl } from '../Utils/site';
 import { sidebarNav, isActive, isBranchActive, navCacheHrefs, pageTitles } from '../Utils/navigation';
@@ -657,7 +656,6 @@ onUnmounted(() => {
         </div>
 
         <BottomNav :menu-open="mobileOpen" :active-hub="activeHubName" @menu="toggleMobile" @hub="(name) => { activeHubName = name; mobileOpen = false; }" />
-        <MessengerDock />
         <InstallBanner />
         <ToastContainer />
     </div>

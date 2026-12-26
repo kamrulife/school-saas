@@ -140,6 +140,7 @@ Route::redirect('/saas', '/');
 Route::get('/pricing', [\App\Http\Controllers\Saas\MarketingController::class, 'pricing'])->name('saas.pricing');
 Route::get('/features', [\App\Http\Controllers\Saas\MarketingController::class, 'features'])->name('saas.features');
 Route::get('/saas/contact', [\App\Http\Controllers\Saas\MarketingController::class, 'contact'])->name('saas.contact');
+Route::get('/download/app', [\App\Http\Controllers\Saas\MarketingController::class, 'downloadApk'])->name('saas.download.apk');
 Route::get('/checkout', [\App\Http\Controllers\Saas\CheckoutController::class, 'show'])->name('saas.checkout');
 Route::post('/checkout', [\App\Http\Controllers\Saas\CheckoutController::class, 'store'])->name('saas.checkout.store');
 Route::get('/checkout/thanks/{orderNumber}', [\App\Http\Controllers\Saas\CheckoutController::class, 'thanks'])->name('saas.checkout.thanks');
@@ -171,18 +172,18 @@ Route::prefix('s/{schoolSlug}')
         require base_path('routes/school_site.php');
 
         Route::middleware('guest')->group(function () {
-            Route::get('/admin', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'create'])->name('login');
+            Route::get('/admin', fn () => redirect('/login', 302))->name('login');
             Route::post('/admin', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'store'])->name('login.store');
-            Route::get('/login', fn (string $schoolSlug) => redirect('/s/'.$schoolSlug.'/admin'));
-            Route::get('/student-login', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'createPortal'])->name('portal.login');
-            Route::post('/student-login', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'storePortal'])->name('portal.login.store');
+            Route::get('/login', fn () => redirect('/login', 302));
+            Route::get('/student-login', fn () => redirect('/login', 302))->name('portal.login');
+            Route::post('/student-login', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'store'])->name('portal.login.store');
         });
     });
 
 Route::prefix('platform')->name('platform.')->group(function () {
     Route::middleware('guest')->group(function () {
-        Route::get('/login', [\App\Http\Controllers\Platform\AuthController::class, 'create'])->name('login');
-        Route::post('/login', [\App\Http\Controllers\Platform\AuthController::class, 'store'])->name('login.store');
+        Route::get('/login', fn () => redirect('/login', 302))->name('login');
+        Route::post('/login', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'store'])->name('login.store');
     });
     Route::post('/logout', [\App\Http\Controllers\Platform\AuthController::class, 'destroy'])->middleware('auth')->name('logout');
 
@@ -208,6 +209,7 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::get('/demos', [\App\Http\Controllers\Platform\DemoController::class, 'index'])->name('demos');
         Route::get('/frontend', [\App\Http\Controllers\Platform\FrontendController::class, 'edit'])->name('frontend');
         Route::post('/frontend', [\App\Http\Controllers\Platform\FrontendController::class, 'update'])->name('frontend.update');
+        Route::post('/frontend/credentials', [\App\Http\Controllers\Platform\FrontendController::class, 'updateCredentials'])->name('frontend.credentials');
     });
 });
 
@@ -232,13 +234,14 @@ Route::match(['get', 'post'], '/pay/ipn/{gateway}', [OnlinePaymentController::cl
 Route::get('/pay/done/{tranId}', [OnlinePaymentController::class, 'done'])->name('payments.done');
 
 Route::middleware('guest')->group(function () {
-    Route::get('/admin', [AuthenticatedSessionController::class, 'create'])->name('login');
-    Route::post('/admin', [AuthenticatedSessionController::class, 'store'])->name('login.store');
-    Route::get('/login', fn () => redirect()->route('login'));
-    Route::post('/login', [AuthenticatedSessionController::class, 'store']);
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 
-    Route::get('/student-login', [AuthenticatedSessionController::class, 'createPortal'])->name('portal.login');
-    Route::post('/student-login', [AuthenticatedSessionController::class, 'storePortal'])->name('portal.login.store');
+    // Legacy login routes redirected (302) to unified /login
+    Route::get('/admin', fn () => redirect('/login', 302));
+    Route::post('/admin', [AuthenticatedSessionController::class, 'store']);
+    Route::get('/student-login', fn () => redirect('/login', 302))->name('portal.login');
+    Route::post('/student-login', [AuthenticatedSessionController::class, 'store'])->name('portal.login.store');
 
     // Staff Android / PWA app login (QR + password)
     Route::get('/app', [MobileAuthController::class, 'showLogin'])->name('mobile.login');
@@ -571,6 +574,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/fees/generate-monthly', [FeeController::class, 'generateMonthly'])->name('fees.generate-monthly');
         Route::post('/fees/exam-fees', [FeeController::class, 'saveExamFees'])->name('fees.exam-fees');
         Route::post('/fees/{invoice}/pay', [FeeController::class, 'pay'])->whereNumber('invoice')->name('fees.pay');
+        Route::post('/fees/bulk-collect', [FeeController::class, 'bulkCollect'])->name('fees.bulk-collect');
+        Route::post('/fees/bulk-delete', [FeeController::class, 'bulkDelete'])->name('fees.bulk-delete');
+        Route::post('/fees/{invoice}/restore', [FeeController::class, 'restore'])->whereNumber('invoice')->name('fees.restore');
+        Route::get('/print/receipts/bulk', [FeeController::class, 'bulkReceipts'])->name('print.receipts.bulk');
         Route::get('/dues', [DueController::class, 'index'])->name('dues.index');
         Route::post('/dues/sms', [DueController::class, 'sms'])->name('dues.sms');
         Route::get('/print/receipts/{invoice}', [PrintController::class, 'receipt'])->whereNumber('invoice')->name('print.receipt');

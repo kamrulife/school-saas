@@ -183,6 +183,7 @@ class AttendanceController extends Controller
                     'status' => $d->status,
                     'device_sn' => $d->device_sn,
                 ]),
+            'scanLogs' => $this->buildScanLogs($date),
             'settings' => [
                 'late_after' => $settings->get('attendance_late_after') ?: '09:00',
                 'sms_clock_in' => ($settings->get('attendance_sms_clock_in') ?? '1') !== '0',
@@ -259,44 +260,58 @@ class AttendanceController extends Controller
         $schoolId = (int) ($request->user()->school_id ?? 0);
 
         foreach ($data['rows'] as $row) {
+            $existing = Attendance::query()
+                ->where('student_id', $row['student_id'])
+                ->where('date', $data['date'])
+                ->first();
+
+            $wasScannedPresent = $existing
+                && $existing->source === 'scan'
+                && in_array($existing->status, ['present', 'late'], true);
+
             Attendance::updateOrCreate(
                 ['student_id' => $row['student_id'], 'date' => $data['date']],
                 ['status' => $row['status'], 'source' => 'manual', 'marked_by' => $request->user()->id],
             );
 
+            if ($row['status'] !== 'absent' || $wasScannedPresent) {
+                continue;
+            }
+
             $student = Student::with(['school', 'branch'])
                 ->find($row['student_id']);
 
             if ($student) {
-                if (($data['notify'] ?? false) && $row['status'] === 'absent') {
+                if ($data['notify'] ?? false) {
                     $notifier->notifyAbsent($student, $data['date']);
                 }
 
                 $sid = (int) ($student->school_id ?? $schoolId);
-                $site = app(SiteSettings::class);
-                $audioMap = [
-                    'present' => '/audio/attendance/present.mp3',
-                    'late' => '/audio/attendance/late.mp3',
-                    'absent' => '/audio/attendance/absent.mp3',
-                    'leave' => '/audio/attendance/leave.mp3',
-                ];
+                $dedupeKey = "attendance_call_dedupe:manual_save:{$sid}:{$data['date']}:{$student->id}";
+                if (! \Illuminate\Support\Facades\Cache::add($dedupeKey, true, now()->addHours(12))) {
+                    continue;
+                }
 
-                $logoPath = $student->school?->logo ?? $site->get('site_logo');
-                $logoUrl = $logoPath
-                    ? (str_starts_with($logoPath, 'http') || str_starts_with($logoPath, '/') ? $logoPath : asset('storage/'.$logoPath))
-                    : null;
+                $site = app(SiteSettings::class);
+                $logoUrl = $student->school?->logo
+                    ? (str_starts_with($student->school->logo, 'http') || str_starts_with($student->school->logo, '/')
+                        ? $student->school->logo
+                        : asset('storage/'.$student->school->logo))
+                    : $site->url($site->get('header_logo') ?: $site->get('light_logo') ?: $site->get('dark_logo'));
 
                 $payload = [
-                    'status' => $row['status'],
-                    'audio_url' => $audioMap[$row['status']] ?? '/audio/attendance/present.mp3',
+                    'source' => 'manual_save',
+                    'dedupe_key' => $dedupeKey,
+                    'status' => 'absent',
+                    'audio_url' => '/audio/attendance/absent.mp3',
                     'student_id' => $student->id,
                     'student_name' => $student->name,
                     'student_photo' => $student->photo_url,
                     'school_id' => $sid,
                     'school_logo' => $logoUrl,
                     'school_name' => $student->school?->name ?: ($site->get('site_name') ?: ''),
-                    'address' => $student->school?->address ?: ($site->get('site_address') ?: ''),
-                    'phone' => $student->school?->phone ?: ($site->get('site_phone') ?: ''),
+                    'address' => $student->school?->address ?: ($site->get('school_address') ?: ($site->get('site_address') ?: '')),
+                    'phone' => $student->school?->phone ?: ($site->get('school_phone') ?: ($site->get('phone') ?: ($site->get('site_phone') ?: ''))),
                     'branch_name' => $student->branch?->name ?? '',
                     'date' => $data['date'],
                     'triggered_at' => now()->toIso8601String(),
@@ -371,85 +386,281 @@ class AttendanceController extends Controller
             'date' => ['nullable', 'date'],
         ]);
 
-        $uid = preg_replace('/^STU:/i', '', trim($data['code']));
-        $student = Student::query()
-            ->where(function ($q) use ($uid) {
-                $q->where('student_uid', $uid);
-                if (ctype_digit($uid)) {
-                    $q->orWhere('id', (int) $uid);
-                }
-            })
-            ->first();
+        $rawCode = trim($data['code']);
+        $isTeacherHint = false;
+        if (str_contains($rawCode, '/teachers/')) {
+            $rawCode = basename(parse_url($rawCode, PHP_URL_PATH) ?: $rawCode);
+            $isTeacherHint = true;
+        } elseif (preg_match('/^(TCH|EMP):/i', $rawCode)) {
+            $rawCode = preg_replace('/^(TCH|EMP):/i', '', $rawCode);
+            $isTeacherHint = true;
+        } elseif (preg_match('/^EMP0*(\d+)$/i', $rawCode, $m)) {
+            $rawCode = $m[1];
+            $isTeacherHint = true;
+        } elseif (str_contains($rawCode, '/id/')) {
+            $rawCode = basename(parse_url($rawCode, PHP_URL_PATH) ?: $rawCode);
+        }
+        $uid = preg_replace('/^STU:/i', '', trim($rawCode));
+
+        $student = null;
+        if (! $isTeacherHint) {
+            $student = Student::with(['school', 'branch', 'schoolClass:id,name', 'section:id,name'])
+                ->where(function ($q) use ($uid) {
+                    $q->where('student_uid', $uid);
+                    if (ctype_digit($uid)) {
+                        $q->orWhere('id', (int) $uid);
+                    }
+                })
+                ->first();
+        }
 
         if (! $student) {
+            $employee = Employee::query()
+                ->where(function ($q) use ($uid) {
+                    $q->where('zk_user_id', $uid);
+                    if (ctype_digit($uid)) {
+                        $q->orWhere('id', (int) $uid);
+                    }
+                })
+                ->first();
+
+            if ($employee) {
+                return $this->scanEmployee($request, $employee, $notifier);
+            }
+
             if ($request->expectsJson()) {
                 return response()->json([
                     'ok' => false,
                     'duplicate' => false,
-                    'message' => 'No student matches that ID.',
+                    'message' => 'No student or teacher matches that ID.',
                 ], 422);
             }
 
-            return back()->withErrors(['code' => 'No student matches that ID.']);
+            return back()->withErrors(['code' => 'No student or teacher matches that ID.']);
         }
 
         $date = $data['date'] ?? date('Y-m-d');
+
+        $studentPayload = [
+            'id' => $student->id,
+            'name' => $student->name,
+            'student_uid' => $student->student_uid,
+            'photo_url' => $student->photoUrl(),
+            'class_name' => $student->schoolClass?->name,
+            'section_name' => $student->section?->name,
+            'roll_no' => $student->roll_no,
+            'father_name' => $student->father_name,
+            'address' => $student->present_address ?: $student->permanent_address,
+            'phone' => $student->guardianPhone() ?: $student->phone,
+        ];
 
         $existing = Attendance::query()
             ->where('student_id', $student->id)
             ->where('date', $date)
             ->first();
 
-        if ($existing && in_array($existing->status, ['present', 'late'], true)) {
-            $msg = "Already marked {$existing->status} today for {$student->name}.";
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'ok' => true,
-                    'duplicate' => true,
-                    'status' => $existing->status,
-                    'student' => [
-                        'id' => $student->id,
-                        'name' => $student->name,
-                        'student_uid' => $student->student_uid,
-                    ],
-                    'message' => $msg,
-                ]);
-            }
+        $now = now('Asia/Dhaka');
+        $isDuplicate = $existing && in_array($existing->status, ['present', 'late'], true);
 
-            return back()->with('warning', $msg);
+        if ($isDuplicate) {
+            $firstStatus = $existing->status;
+            $firstScannedAt = $existing->in_time ? substr((string) $existing->in_time, 0, 5) : null;
+            $responseStatus = 'already_present';
+            $msg = "Already marked {$firstStatus} today for {$student->name}.";
+        } else {
+            $late = $notifier->isLate($now);
+            $firstStatus = $late ? 'late' : 'present';
+            $firstScannedAt = $now->format('H:i');
+            $responseStatus = $firstStatus;
+
+            Attendance::updateOrCreate(
+                ['student_id' => $student->id, 'date' => $date],
+                [
+                    'status' => $firstStatus,
+                    'source' => 'scan',
+                    'in_time' => $now->format('H:i:s'),
+                    'marked_by' => $request->user()->id,
+                ],
+            );
+
+            dispatch(function () use ($student, $now, $late) {
+                app(AttendanceNotifier::class)->notifyClockIn($student, $now, $late);
+            })->afterResponse();
+
+            $msg = "Marked {$student->name} {$firstStatus}.";
         }
 
-        $now = now();
-        $late = $notifier->isLate($now);
-        $status = $late ? 'late' : 'present';
+        $sid = (int) ($student->school_id ?? ($request->user()->school_id ?? 0));
+        $site = app(SiteSettings::class);
+        $logoUrl = $student->school?->logo
+            ? (str_starts_with($student->school->logo, 'http') || str_starts_with($student->school->logo, '/')
+                ? $student->school->logo
+                : asset('storage/'.$student->school->logo))
+            : $site->url($site->get('header_logo') ?: $site->get('light_logo') ?: $site->get('dark_logo'));
 
-        Attendance::updateOrCreate(
-            ['student_id' => $student->id, 'date' => $date],
-            [
-                'status' => $status,
-                'source' => 'scan',
-                'in_time' => $now->format('H:i:s'),
-                'marked_by' => $request->user()->id,
-            ],
+        $scanAttemptId = (string) \Illuminate\Support\Str::uuid();
+        $callPayload = [
+            'scan_attempt_id' => $scanAttemptId,
+            'status' => $firstStatus,
+            'audio_url' => '/audio/attendance/'.($firstStatus === 'late' ? 'late.mp3' : 'present.mp3'),
+            'student_id' => $student->id,
+            'student_name' => $student->name,
+            'student_photo' => $student->photoUrl(),
+            'school_id' => $sid,
+            'school_logo' => $logoUrl,
+            'school_name' => $student->school?->name ?: ($site->get('site_name') ?: ''),
+            'address' => $student->school?->address ?: ($site->get('school_address') ?: ($site->get('site_address') ?: '')),
+            'phone' => $student->school?->phone ?: ($site->get('school_phone') ?: ($site->get('phone') ?: ($site->get('site_phone') ?: ''))),
+            'branch_name' => $student->branch?->name ?? '',
+            'date' => $date,
+            'triggered_at' => $now->toIso8601String(),
+        ];
+
+        \Illuminate\Support\Facades\Cache::put(
+            "attendance_call:{$sid}:{$student->id}",
+            $callPayload,
+            now()->addMinutes(5),
         );
+        event(new AttendanceVoiceCallTriggered($sid, $student->id, $callPayload));
 
-        $notifier->notifyClockIn($student, $now, $late);
-
-        $msg = "Marked {$student->name} {$status}.";
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
-                'duplicate' => false,
-                'status' => $status,
-                'student' => [
-                    'id' => $student->id,
-                    'name' => $student->name,
-                    'student_uid' => $student->student_uid,
-                ],
+                'duplicate' => $isDuplicate,
+                'status' => $responseStatus,
+                'first_status' => $firstStatus,
+                'first_scanned_at' => $firstScannedAt,
+                'time' => $firstScannedAt,
+                'scan_attempt_id' => $scanAttemptId,
+                'student' => $studentPayload,
                 'message' => $msg,
             ]);
         }
 
-        return back()->with('success', $msg);
+        return back()->with($isDuplicate ? 'warning' : 'success', $msg);
+    }
+
+    private function scanEmployee(Request $request, Employee $employee, AttendanceNotifier $notifier): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        $date = (string) $request->input('date', date('Y-m-d'));
+        $now = now('Asia/Dhaka');
+
+        $existing = StaffAttendance::query()
+            ->where('employee_id', $employee->id)
+            ->whereDate('date', $date)
+            ->first();
+
+        $isDuplicate = $existing && in_array($existing->status, ['present', 'late'], true);
+        if ($isDuplicate) {
+            $firstStatus = $existing->status;
+            $firstScannedAt = $existing->in_time ? substr((string) $existing->in_time, 0, 5) : null;
+            $responseStatus = 'already_present';
+            $msg = "Already marked {$firstStatus} today for {$employee->name}.";
+        } else {
+            $late = $notifier->isLate($now);
+            $firstStatus = $late ? 'late' : 'present';
+            $firstScannedAt = $now->format('H:i');
+            $responseStatus = $firstStatus;
+
+            $staffData = [
+                'status' => $firstStatus,
+                'source' => 'scan',
+                'in_time' => $now->format('H:i:s'),
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('staff_attendances', 'marked_by')) {
+                $staffData['marked_by'] = $request->user()->id;
+            }
+
+            StaffAttendance::updateOrCreate(
+                ['employee_id' => $employee->id, 'date' => $date],
+                $staffData,
+            );
+
+            $msg = "Marked {$employee->name} {$firstStatus}.";
+        }
+
+        $profile = [
+            'id' => $employee->id,
+            'user_type' => 'teacher',
+            'name' => $employee->name,
+            'student_uid' => $employee->zk_user_id ?: 'TCH:'.$employee->id,
+            'photo_url' => \App\Support\WebUploads::url($employee->photo),
+            'class_name' => $employee->designation ?: 'Teacher / Staff',
+            'section_name' => $employee->department,
+            'roll_no' => null,
+            'father_name' => null,
+            'address' => $employee->address ?? null,
+            'phone' => $employee->phone ?? null,
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'user_type' => 'teacher',
+                'duplicate' => $isDuplicate,
+                'status' => $responseStatus,
+                'first_status' => $firstStatus,
+                'first_scanned_at' => $firstScannedAt,
+                'time' => $firstScannedAt,
+                'student' => $profile,
+                'message' => $msg,
+            ]);
+        }
+
+        return back()->with($isDuplicate ? 'warning' : 'success', $msg);
+    }
+
+    private function buildScanLogs(string $date): array
+    {
+        $studentLogs = Attendance::query()
+            ->with(['student:id,name,student_uid,photo,school_class_id,roll_no', 'student.schoolClass:id,name'])
+            ->whereDate('date', $date)
+            ->where('source', 'scan')
+            ->orderByDesc('updated_at')
+            ->limit(50)
+            ->get()
+            ->map(fn (Attendance $a) => [
+                'id' => "stu-{$a->id}",
+                'user_type' => 'student',
+                'name' => $a->student?->name ?? 'Student',
+                'avatar_url' => $a->student?->photoUrl(),
+                'class_name' => $a->student?->schoolClass?->name,
+                'roll_no' => $a->student?->roll_no,
+                'status' => $a->status,
+                'duplicate' => false,
+                'time' => $a->in_time ? substr((string) $a->in_time, 0, 5) : '—',
+                'ok' => true,
+                'sort_at' => $a->updated_at?->timestamp ?? 0,
+            ]);
+
+        $staffLogs = \Illuminate\Support\Facades\Schema::hasColumn('staff_attendances', 'source')
+            ? StaffAttendance::query()
+                ->with('employee:id,name,zk_user_id,photo')
+                ->whereDate('date', $date)
+                ->where('source', 'scan')
+                ->orderByDesc('updated_at')
+                ->limit(50)
+                ->get()
+                ->map(fn (StaffAttendance $s) => [
+                    'id' => "tch-{$s->id}",
+                    'user_type' => 'teacher',
+                    'name' => $s->employee?->name ?? 'Teacher',
+                    'avatar_url' => \App\Support\WebUploads::url($s->employee?->photo),
+                    'class_name' => null,
+                    'roll_no' => null,
+                    'status' => $s->status,
+                    'duplicate' => false,
+                    'time' => $s->in_time ? substr((string) $s->in_time, 0, 5) : '—',
+                    'ok' => true,
+                    'sort_at' => $s->updated_at?->timestamp ?? 0,
+                ])
+            : collect();
+
+        return $studentLogs
+            ->concat($staffLogs)
+            ->sortByDesc('sort_at')
+            ->values()
+            ->take(50)
+            ->all();
     }
 }

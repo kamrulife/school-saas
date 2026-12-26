@@ -4,7 +4,29 @@ import PlatformLayout from '../../Layouts/PlatformLayout.vue';
 
 defineOptions({ layout: PlatformLayout });
 
-const props = defineProps({ content: { type: Object, required: true } });
+const props = defineProps({
+    content: { type: Object, required: true },
+    superAdmin: { type: Object, default: () => ({ email: '', username: '' }) },
+});
+
+const credForm = useForm({
+    email: props.superAdmin?.email || '',
+    username: props.superAdmin?.username || '',
+    current_password: '',
+    new_password: '',
+    new_password_confirmation: '',
+});
+
+function saveCredentials() {
+    credForm.post('/platform/frontend/credentials', {
+        preserveScroll: true,
+        onSuccess: () => {
+            credForm.current_password = '';
+            credForm.new_password = '';
+            credForm.new_password_confirmation = '';
+        },
+    });
+}
 
 const form = useForm({
     content: JSON.parse(JSON.stringify(props.content)),
@@ -14,6 +36,8 @@ const form = useForm({
     remove_favicon: false,
     hero: null,
     remove_hero: false,
+    apk: null,
+    remove_apk: false,
 });
 
 function add(list, item) { form.content[list].push(item); }
@@ -29,6 +53,17 @@ function pickFavicon(event) {
 function pickHero(event) {
     form.hero = event.target.files?.[0] || null;
     form.remove_hero = false;
+}
+function pickApk(event) {
+    form.apk = event.target.files?.[0] || null;
+    form.remove_apk = false;
+}
+function formatBytes(bytes) {
+    const num = Number(bytes || 0);
+    if (!num) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.min(Math.floor(Math.log(num) / Math.log(1024)), units.length - 1);
+    return `${(num / (1024 ** i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
 }
 function save() {
     form.post('/platform/frontend', { forceFormData: true });
@@ -48,14 +83,52 @@ function save() {
         </div>
     </div>
 
+    <section class="mb-6 rounded-2xl bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="font-bold">Super Admin ID ও পাসওয়ার্ড পরিবর্তন</h2>
+                <p class="text-xs text-slate-500">পাসওয়ার্ড পরিবর্তন করতে না চাইলে পাসওয়ার্ডের ঘরগুলো খালি রাখুন।</p>
+            </div>
+            <button type="button" class="rounded-lg bg-violet-700 px-4 py-2 text-sm font-bold text-white whitespace-nowrap" :disabled="credForm.processing" @click="saveCredentials">
+                {{ credForm.processing ? 'সেভ হচ্ছে...' : 'সেভ করুন' }}
+            </button>
+        </div>
+        <div class="mt-3 grid grid-cols-2 gap-3">
+            <label class="text-sm">
+                ইমেইল (Login ID)
+                <input v-model="credForm.email" type="email" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <span v-if="credForm.errors.email" class="mt-1 block text-xs text-rose-600">{{ credForm.errors.email }}</span>
+            </label>
+            <label class="text-sm">
+                ইউজারনেম (ঐচ্ছিক)
+                <input v-model="credForm.username" type="text" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <span v-if="credForm.errors.username" class="mt-1 block text-xs text-rose-600">{{ credForm.errors.username }}</span>
+            </label>
+            <label class="col-span-2 text-sm">
+                বর্তমান পাসওয়ার্ড (পাসওয়ার্ড বদলাতে চাইলে দিন)
+                <input v-model="credForm.current_password" type="password" autocomplete="current-password" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <span v-if="credForm.errors.current_password" class="mt-1 block text-xs text-rose-600">{{ credForm.errors.current_password }}</span>
+            </label>
+            <label class="text-sm">
+                নতুন পাসওয়ার্ড
+                <input v-model="credForm.new_password" type="password" autocomplete="new-password" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <span v-if="credForm.errors.new_password" class="mt-1 block text-xs text-rose-600">{{ credForm.errors.new_password }}</span>
+            </label>
+            <label class="text-sm">
+                নতুন পাসওয়ার্ড নিশ্চিত করুন
+                <input v-model="credForm.new_password_confirmation" type="password" autocomplete="new-password" class="mt-1 w-full rounded-lg border px-3 py-2">
+            </label>
+        </div>
+    </section>
+
     <form class="space-y-6" @submit.prevent="save">
-        <p v-if="Object.keys(form.errors).length" class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">লোগো বা ফ্যাভআইকন সেভ হয়নি। PNG, JPG বা WebP দিন। ফ্যাভআইকন সর্বোচ্চ ৫১২ KB, লোগো ২ MB।</p>
+        <p v-if="Object.keys(form.errors).length" class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ Object.values(form.errors)[0] }}</p>
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">ব্র্যান্ড</h2>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <label class="text-sm">নাম<input v-model="form.content.brand_name" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
                 <label class="text-sm">ট্যাগলাইন<input v-model="form.content.brand_tagline" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
-                <label class="text-sm sm:col-span-2">
+                <label class="text-sm col-span-2">
                     লোগো
                     <div class="mt-2 flex flex-wrap items-center gap-4">
                         <img v-if="form.content.logo_url && !form.remove_logo" :src="form.content.logo_url" alt="" class="h-14 w-14 rounded-xl border object-contain bg-white">
@@ -70,7 +143,7 @@ function save() {
                         </div>
                     </div>
                 </label>
-                <label class="text-sm sm:col-span-2">
+                <label class="text-sm col-span-2">
                     ফ্যাভআইকন
                     <div class="mt-2 flex flex-wrap items-center gap-4">
                         <img v-if="form.content.favicon_url && !form.remove_favicon" :src="form.content.favicon_url" alt="" class="h-10 w-10 rounded-lg border object-contain bg-white">
@@ -85,8 +158,33 @@ function save() {
                         </div>
                     </div>
                 </label>
+                <div class="text-sm col-span-2">
+                    <span class="block font-medium">Android App (APK)</span>
+                    <div class="mt-2 flex flex-wrap items-start gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-xs font-bold text-emerald-700">
+                            APK
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div v-if="form.content.apk_path && !form.remove_apk" class="mb-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-700 border border-slate-200">
+                                <p class="font-semibold text-slate-900 truncate">{{ form.content.apk_name || 'xeneex-school.apk' }}</p>
+                                <p class="mt-0.5 text-slate-500">
+                                    সাইজ: {{ formatBytes(form.content.apk_size) }}
+                                    <span v-if="form.content.apk_updated_at"> • আপডেট: {{ form.content.apk_updated_at }}</span>
+                                </p>
+                            </div>
+                            <p v-else class="mb-2 text-xs text-slate-500">কোনো APK ফাইল আপলোড করা নেই।</p>
+                            <input type="file" accept=".apk,application/vnd.android.package-archive" class="text-sm" @change="pickApk">
+                            <p class="mt-1 text-xs text-slate-500">শুধুমাত্র .apk ফাইল (সর্বোচ্চ ২০০ MB)। সার্ভারের PHP <code>upload_max_filesize</code> ও <code>post_max_size</code> সীমা পর্যাপ্ত রাখুন।</p>
+                            <label v-if="form.content.apk_path" class="mt-2 flex items-center gap-2 text-xs text-rose-600">
+                                <input v-model="form.remove_apk" type="checkbox"> বর্তমান APK ফাইলটি সরিয়ে দিন
+                            </label>
+                            <p v-if="form.errors.apk" class="mt-1 text-xs text-rose-600">{{ form.errors.apk }}</p>
+                        </div>
+                    </div>
+                </div>
                 <label class="text-sm">লগইন লেবেল<input v-model="form.content.login_label" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
                 <label class="text-sm">লগইন লিংক<input v-model="form.content.login_href" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
+                <label class="text-sm">লগআউট রিডাইরেক্ট লিংক<input v-model="form.content.logout_redirect_url" placeholder="/login" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
                 <label class="text-sm">রেজিস্ট্রেশন লেবেল<input v-model="form.content.register_label" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
                 <label class="text-sm">রেজিস্ট্রেশন লিংক<input v-model="form.content.register_href" class="mt-1 w-full rounded-lg border px-3 py-2"></label>
             </div>
@@ -107,7 +205,7 @@ function save() {
                 <input v-model="form.content.hero_badge" class="rounded-lg border px-3 py-2" placeholder="ব্যাজ">
                 <input v-model="form.content.hero_title" class="rounded-lg border px-3 py-2" placeholder="শিরোনাম">
                 <textarea v-model="form.content.hero_text" rows="3" class="rounded-lg border px-3 py-2" />
-                <div class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-3 grid-cols-2">
                     <input v-model="form.content.hero_primary_label" class="rounded-lg border px-3 py-2" placeholder="প্রাইমারি বাটন">
                     <input v-model="form.content.hero_primary_href" class="rounded-lg border px-3 py-2" placeholder="লিংক">
                     <input v-model="form.content.hero_secondary_label" class="rounded-lg border px-3 py-2" placeholder="সেকেন্ডারি বাটন">
@@ -130,7 +228,7 @@ function save() {
 
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">ফিচার (হোম)</h2>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <input v-model="form.content.features_eyebrow" class="rounded-lg border px-3 py-2">
                 <input v-model="form.content.features_title" class="rounded-lg border px-3 py-2">
             </div>
@@ -144,12 +242,12 @@ function save() {
 
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">মডিউল</h2>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <input v-model="form.content.modules_eyebrow" class="rounded-lg border px-3 py-2">
                 <input v-model="form.content.modules_title" class="rounded-lg border px-3 py-2">
             </div>
             <button type="button" class="mt-3 text-sm font-bold text-violet-700" @click="add('modules', '')">+ মডিউল</button>
-            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            <div class="mt-2 grid gap-2 grid-cols-2">
                 <div v-for="(m, i) in form.content.modules" :key="i" class="flex gap-2">
                     <input v-model="form.content.modules[i]" class="w-full rounded-lg border px-3 py-2">
                     <button type="button" class="text-rose-600" @click="remove('modules', i)">×</button>
@@ -159,7 +257,7 @@ function save() {
 
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">ধাপ</h2>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <input v-model="form.content.steps_eyebrow" class="rounded-lg border px-3 py-2">
                 <input v-model="form.content.steps_title" class="rounded-lg border px-3 py-2">
             </div>
@@ -175,7 +273,7 @@ function save() {
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">ওয়েবসাইট ডেমো</h2>
             <p class="text-xs text-slate-500">হোমপেজে চারটি ডিজাইনের লাইভ প্রিভিউ। লিংক সাধারণত /demo/1 … /demo/4।</p>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <input v-model="form.content.demos_eyebrow" class="rounded-lg border px-3 py-2" placeholder="আইব্রো">
                 <input v-model="form.content.demos_title" class="rounded-lg border px-3 py-2" placeholder="শিরোনাম">
                 <input v-model="form.content.demos_preview_label" class="rounded-lg border px-3 py-2" placeholder="প্রিভিউ বাটন">
@@ -194,12 +292,12 @@ function save() {
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">প্রাইসিং টেক্সট</h2>
             <p class="text-xs text-slate-500">দাম ও প্ল্যান Packages মেনু থেকে।</p>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <input v-model="form.content.pricing_eyebrow" class="rounded-lg border px-3 py-2" placeholder="হোম আইব্রো">
                 <input v-model="form.content.pricing_title" class="rounded-lg border px-3 py-2" placeholder="হোম শিরোনাম">
                 <input v-model="form.content.pricing_page_title" class="rounded-lg border px-3 py-2" placeholder="প্রাইসিং পেজ শিরোনাম">
                 <input v-model="form.content.buy_label" class="rounded-lg border px-3 py-2" placeholder="কিনুন বাটন">
-                <input v-model="form.content.pricing_page_text" class="rounded-lg border px-3 py-2 sm:col-span-2" placeholder="প্রাইসিং পেজ বর্ণনা">
+                <input v-model="form.content.pricing_page_text" class="rounded-lg border px-3 py-2 col-span-2" placeholder="প্রাইসিং পেজ বর্ণনা">
                 <input v-model="form.content.pricing_empty" class="rounded-lg border px-3 py-2" placeholder="খালি অবস্থা">
                 <input v-model="form.content.pricing_more_label" class="rounded-lg border px-3 py-2" placeholder="আরও লিংক">
             </div>
@@ -207,7 +305,7 @@ function save() {
 
         <section class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="font-bold">FAQ</h2>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="mt-3 grid gap-3 grid-cols-2">
                 <input v-model="form.content.faq_eyebrow" class="rounded-lg border px-3 py-2">
                 <input v-model="form.content.faq_title" class="rounded-lg border px-3 py-2">
             </div>
@@ -226,7 +324,7 @@ function save() {
             <div class="mt-3 grid gap-3">
                 <input v-model="form.content.cta_title" class="rounded-lg border px-3 py-2">
                 <textarea v-model="form.content.cta_text" rows="2" class="rounded-lg border px-3 py-2" />
-                <div class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-3 grid-cols-2">
                     <input v-model="form.content.cta_label" class="rounded-lg border px-3 py-2">
                     <input v-model="form.content.cta_href" class="rounded-lg border px-3 py-2">
                 </div>
@@ -237,7 +335,7 @@ function save() {
             <h2 class="font-bold">ফুটার</h2>
             <div class="mt-3 grid gap-3">
                 <textarea v-model="form.content.footer_about" rows="2" class="rounded-lg border px-3 py-2" />
-                <div class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-3 grid-cols-2">
                     <input v-model="form.content.footer_email" class="rounded-lg border px-3 py-2" placeholder="ইমেইল">
                     <input v-model="form.content.footer_phone" class="rounded-lg border px-3 py-2" placeholder="ফোন">
                 </div>

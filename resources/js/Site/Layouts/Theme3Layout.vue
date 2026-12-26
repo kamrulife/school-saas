@@ -193,7 +193,7 @@ onBeforeUnmount(() => document.body.classList.remove('t3-nav-open'));
             <div class="sf-bar">
                 <p>{{ web.copyright }}</p>
                 <p v-if="developer.text" class="sf-support">
-                    <a :href="developer.url || 'https://surokkhait.com/'" target="_blank" rel="noopener">
+                    <a :href="developer.url || 'https://school.xeneex.com/'" target="_blank" rel="noopener">
                         <template v-for="(part, i) in developerParts" :key="i">
                             <img v-if="i > 0" :src="developer.icon" alt="" class="sf-dev-icon" decoding="async">
                             <span :class="i > 0 ? 'sf-dev-name' : ''">{{ part }}</span>

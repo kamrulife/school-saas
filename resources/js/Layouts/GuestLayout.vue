@@ -32,7 +32,6 @@ onMounted(() => network.init());
             <div class="mt-6 flex flex-col items-center gap-1 text-center text-xs text-slate-400">
                 <FooterCredit side="left" />
                 <FooterCredit side="right" />
-                <Link href="/" class="mt-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Back to website</Link>
             </div>
         </div>
 

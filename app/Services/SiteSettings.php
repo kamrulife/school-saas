@@ -191,7 +191,7 @@ class SiteSettings
 
     public function defaultFooterCredit(): string
     {
-        return 'Software Development by {icon} Surokkha IT';
+        return 'Software Development by {icon} XENEEX';
     }
 
     /** Hummingbird mark used by `{icon}` in the footer (not the school favicon). */

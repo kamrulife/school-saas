@@ -295,7 +295,7 @@ function itemClasses(item) {
                     <div class="col-md-6 col-sm-6">
                         <div class="design-developed">
                             {{ t4.footer_note || 'সকল কারিগরি সহযোগিতায়' }}
-                            <a :href="t4.footer_url || 'https://surokkhait.com'" target="_blank" rel="noopener">{{ t4.footer_name || 'সুরক্ষা আইটি' }}</a>
+                            <a :href="t4.footer_url || 'https://school.xeneex.com'" target="_blank" rel="noopener">{{ t4.footer_name || 'Xeneex School' }}</a>
                         </div>
                     </div>
                 </div>

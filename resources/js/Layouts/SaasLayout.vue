@@ -16,24 +16,7 @@ const copyright = computed(() => String(c.value.footer_copyright || '').replace(
         <header class="saas-header">
             <div class="saas-wrap saas-header-row">
                 <Link href="/" class="saas-brand" @click="open = false">
-                    <img v-if="c.logo_url" :src="c.logo_url" :alt="c.brand_name || ''" class="saas-logo-img">
-                    <span v-else class="saas-logo" aria-hidden="true">
-                        <svg viewBox="0 0 48 48" width="42" height="42">
-                            <defs>
-                                <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0" stop-color="#7c3aed" />
-                                    <stop offset="1" stop-color="#ec4899" />
-                                </linearGradient>
-                            </defs>
-                            <rect width="48" height="48" rx="14" fill="url(#lg)" />
-                            <path d="M12 32V18l12-7 12 7v14" fill="none" stroke="#fff" stroke-width="2.4" />
-                            <path d="M20 32v-8h8v8" fill="none" stroke="#fff" stroke-width="2.2" />
-                        </svg>
-                    </span>
-                    <span v-if="!c.logo_url">
-                        <strong>{{ c.brand_name }}</strong>
-                        <small>{{ c.brand_tagline }}</small>
-                    </span>
+                    <img :src="c.logo_url || '/site/images/xeneex-school-logo.png'" :alt="c.brand_name || 'Xeneex School'" class="saas-logo-img">
                 </Link>
 
                 <nav class="saas-nav" :class="{ open }">
@@ -45,11 +28,8 @@ const copyright = computed(() => String(c.value.footer_copyright || '').replace(
                 </nav>
 
                 <div class="saas-actions">
-                    <Link :href="c.login_href || '/platform/login'" class="btn-ghost">{{ c.login_label || 'লগইন' }}</Link>
-                    <Link :href="c.register_href || '/checkout'" class="btn-solid">{{ c.register_label || 'রেজিস্ট্রেশন' }}</Link>
-                    <button type="button" class="saas-burger" aria-label="মেনু" @click="open = !open">
-                        <span /><span /><span />
-                    </button>
+                    <Link :href="c.login_href || '/platform/login'" class="btn-ghost whitespace-nowrap">{{ c.login_label || 'লগইন' }}</Link>
+                    <Link :href="c.register_href || '/checkout'" class="btn-solid whitespace-nowrap">{{ c.register_label || 'রেজিস্ট্রেশন' }}</Link>
                 </div>
             </div>
         </header>
@@ -150,9 +130,15 @@ const copyright = computed(() => String(c.value.footer_copyright || '').replace(
         background: #fff; padding: 16px 20px 20px; border-bottom: 1px solid #efeafc;
     }
     .saas-nav.open { display: flex; }
-    .saas-nav-actions { display: flex; gap: 8px; }
-    .saas-actions .btn-ghost, .saas-actions .btn-solid { display: none; }
-    .saas-burger { display: block; }
+    .saas-nav-actions { display: none; }
+    .saas-actions { gap: 6px; }
+    .saas-actions .btn-ghost, .saas-actions .btn-solid {
+        display: inline-flex;
+        white-space: nowrap;
+        padding: 7px 11px;
+        font-size: 13px;
+    }
+    .saas-burger { display: none; }
     .saas-footer-grid { grid-template-columns: 1fr 1fr; }
 }
 </style>

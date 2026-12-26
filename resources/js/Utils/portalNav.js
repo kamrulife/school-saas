@@ -25,7 +25,6 @@ export const portalNav = [
     { name: 'ড্যাশবোর্ড', href: '/portal', icon: LayoutDashboard, key: 'dashboard' },
     { name: 'অ্যাপ QR লগইন', href: '/portal/app-qr', icon: Smartphone, key: 'app-qr' },
     { name: 'প্রোফাইল', href: '/portal/profile', icon: UserRound, key: 'profile' },
-    { name: 'লাইভ চ্যাট', href: '/portal/live-chat', icon: MessagesSquare, key: 'live-chat' },
     { name: 'নোটিশ বোর্ড', href: '/portal/notices', icon: Bell, key: 'notices' },
     { name: 'আবেদন', href: '/portal/leave', icon: ClipboardList, key: 'leave' },
     { name: 'ক্লাস রুটিন', href: '/portal/routine', icon: CalendarDays, key: 'routine' },

@@ -6,6 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Services\SaasContent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,9 +17,43 @@ class FrontendController extends Controller
 {
     public function edit(): Response
     {
+        $user = Auth::user();
+
         return Inertia::render('Platform/Frontend', [
             'content' => SaasContent::all(),
+            'superAdmin' => [
+                'email' => $user?->email ?? '',
+                'username' => $user?->username ?? '',
+            ],
         ]);
+    }
+
+    public function updateCredentials(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        abort_unless($user && $user->isSuperAdmin(), 403);
+
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'username' => ['nullable', 'string', 'max:100', Rule::unique('users', 'username')->ignore($user->id)],
+            'current_password' => ['nullable', 'string', 'required_with:new_password'],
+            'new_password' => ['nullable', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        if (! empty($data['new_password'])) {
+            if (! Hash::check((string) ($data['current_password'] ?? ''), $user->password)) {
+                return back()->withErrors([
+                    'current_password' => 'বর্তমান পাসওয়ার্ড সঠিক নয়।',
+                ]);
+            }
+            $user->password = Hash::make($data['new_password']);
+        }
+
+        $user->email = $data['email'];
+        $user->username = $data['username'] ?: null;
+        $user->save();
+
+        return back()->with('success', 'Super Admin credentials updated.');
     }
 
     public function update(Request $request): RedirectResponse
@@ -28,6 +66,20 @@ class FrontendController extends Controller
             'remove_favicon' => ['nullable', 'boolean'],
             'hero' => ['nullable', 'image', 'max:4096'],
             'remove_hero' => ['nullable', 'boolean'],
+            'apk' => [
+                'nullable',
+                'file',
+                'max:204800', // 200 MB
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if ($value instanceof \Illuminate\Http\UploadedFile) {
+                        $ext = strtolower($value->getClientOriginalExtension());
+                        if ($ext !== 'apk') {
+                            $fail('The Android App must be a valid .apk file.');
+                        }
+                    }
+                },
+            ],
+            'remove_apk' => ['nullable', 'boolean'],
         ]);
 
         $content = $data['content'];
@@ -54,6 +106,27 @@ class FrontendController extends Controller
         );
         if ($content['hero_image_url'] === '') {
             $content['hero_image_url'] = '/site/images/saas-hero-school.png';
+        }
+
+        if ($request->boolean('remove_apk')) {
+            $this->deleteApk((string) ($content['apk_path'] ?? ''));
+            $content['apk_path'] = '';
+            $content['apk_name'] = '';
+            $content['apk_size'] = 0;
+            $content['apk_updated_at'] = '';
+        }
+
+        if ($request->hasFile('apk')) {
+            $this->deleteApk((string) ($content['apk_path'] ?? ''));
+            $apkFile = $request->file('apk');
+            $originalName = $apkFile->getClientOriginalName() ?: 'xeneex-school.apk';
+            $storedName = 'app-'.time().'.apk';
+            $path = $apkFile->storeAs('apps', $storedName, 'public');
+
+            $content['apk_path'] = $path;
+            $content['apk_name'] = $originalName;
+            $content['apk_size'] = $apkFile->getSize() ?: 0;
+            $content['apk_updated_at'] = now()->toDateTimeString();
         }
 
         SaasContent::save($content);
@@ -92,6 +165,13 @@ class FrontendController extends Controller
         $path = public_path(ltrim($url, '/'));
         if (is_file($path)) {
             @unlink($path);
+        }
+    }
+
+    private function deleteApk(string $path): void
+    {
+        if ($path !== '' && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
         }
     }
 }

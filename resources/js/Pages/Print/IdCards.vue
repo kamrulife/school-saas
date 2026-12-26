@@ -17,6 +17,7 @@ defineProps({
     <div v-else class="deck">
         <section v-for="s in students" :key="s.id" class="pair">
             <!-- FRONT -->
+            <div class="card-slot">
             <article class="id-card front">
                 <header class="head">
                     <img v-if="school.logo" :src="school.logo" alt="" class="logo">
@@ -63,8 +64,10 @@ defineProps({
                     <div class="barcode" v-html="s.barcode" />
                 </div>
             </article>
+            </div>
 
             <!-- BACK -->
+            <div class="card-slot">
             <article class="id-card back">
                 <header class="head head-light">
                     <img v-if="school.logo" :src="school.logo" alt="" class="logo">
@@ -96,6 +99,7 @@ defineProps({
 
                 <div class="wave" aria-hidden="true" />
             </article>
+            </div>
         </section>
     </div>
 </template>
@@ -379,13 +383,9 @@ defineProps({
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22mm;
-    height: 22mm;
-    margin: 3mm auto 2mm;
-    padding: 1mm;
-    box-sizing: border-box;
-    background: #fff;
-    border: 0.3mm solid #e2e8f0;
+    width: calc(22mm + 24px);
+    height: calc(22mm + 24px);
+    margin: 0.5mm auto;
 }
 
 .qr :deep(svg) {
@@ -426,7 +426,7 @@ defineProps({
 
 .wave {
     margin-top: auto;
-    height: 10mm;
+    height: 7.5mm;
     background:
         radial-gradient(120% 90% at 50% 120%, var(--green-dark) 0 55%, transparent 56%),
         radial-gradient(90% 80% at 20% 120%, var(--yellow) 0 50%, transparent 51%),
@@ -438,7 +438,7 @@ defineProps({
 @media print {
     @page {
         size: A4 portrait;
-        margin: 8mm;
+        margin: 6mm;
     }
 
     .deck {
@@ -450,17 +450,36 @@ defineProps({
         display: flex !important;
         flex-wrap: nowrap !important;
         justify-content: center !important;
-        gap: 6mm !important;
-        margin: 0 0 8mm !important;
+        gap: 4mm !important;
+        margin: 0 0 2.5mm !important;
         break-inside: avoid;
         page-break-inside: avoid;
     }
 
+    .card-slot {
+        position: relative;
+        width: 86mm;
+        height: 54mm;
+        flex: 0 0 86mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
     .id-card {
+        flex: 0 0 auto;
+        transform: rotate(90deg);
+        transform-origin: center center;
         box-shadow: none !important;
         background: #fff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
+    }
+
+    .id-card.back {
+        transform: rotate(270deg);
+        transform-origin: center center;
     }
 }
 </style>

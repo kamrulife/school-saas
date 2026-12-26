@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import SaasLayout from '../../Layouts/SaasLayout.vue';
 
@@ -7,6 +7,14 @@ defineOptions({ layout: SaasLayout });
 defineProps({ packages: { type: Array, default: () => [] } });
 
 const c = computed(() => usePage().props.saasContent || {});
+const apkToast = ref('');
+
+function handleMissingApk() {
+    apkToast.value = 'APK not available yet.';
+    setTimeout(() => {
+        apkToast.value = '';
+    }, 3000);
+}
 </script>
 
 <template>
@@ -21,7 +29,10 @@ const c = computed(() => usePage().props.saasContent || {});
                 <div class="hero-btns">
                     <Link :href="c.hero_primary_href || '/checkout'" class="btn-solid lg">{{ c.hero_primary_label }}</Link>
                     <a :href="c.hero_secondary_href" class="btn-ghost lg">{{ c.hero_secondary_label }}</a>
+                    <a v-if="c.apk_path" href="/download/app" class="btn-ghost lg whitespace-nowrap">ডাউনলোড অ্যাপস</a>
+                    <button v-else type="button" class="btn-ghost lg whitespace-nowrap opacity-60 cursor-not-allowed" @click="handleMissingApk">ডাউনলোড অ্যাপস</button>
                 </div>
+                <p v-if="apkToast" class="mt-2 inline-block rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 border border-amber-200">{{ apkToast }}</p>
             </div>
             <div class="hero-art">
                 <img :src="c.hero_image_url || '/site/images/saas-hero-school.png'" alt="" class="hero-photo">

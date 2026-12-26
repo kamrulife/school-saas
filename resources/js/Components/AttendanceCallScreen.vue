@@ -118,7 +118,9 @@ onBeforeUnmount(() => {
                 :alt="incomingCall.school_name"
                 class="mb-3 size-16 rounded-2xl bg-white/10 object-contain p-1.5 ring-1 ring-white/20"
             />
-            <h2 v-if="incomingCall.school_name" class="text-xl font-bold tracking-tight">{{ incomingCall.school_name }}</h2>
+            <h2 v-if="incomingCall.school_name" class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                {{ incomingCall.school_name }}
+            </h2>
             <p v-if="incomingCall.branch_name" class="mt-0.5 text-xs font-medium text-sky-300">
                 {{ incomingCall.branch_name }}
             </p>

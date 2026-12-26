@@ -45,6 +45,8 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('platform.login');
+        $logoutUrl = trim((string) (\App\Services\SaasContent::all()['logout_redirect_url'] ?? ''));
+
+        return $logoutUrl !== '' ? redirect()->to($logoutUrl) : redirect()->route('login');
     }
 }

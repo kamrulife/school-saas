@@ -8,10 +8,11 @@ use App\Models\Concerns\BelongsToSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Invoice extends Model
 {
-    use BelongsToBranch, BelongsToSchool;
+    use BelongsToBranch, BelongsToSchool, SoftDeletes;
 
     protected $guarded = [];
 

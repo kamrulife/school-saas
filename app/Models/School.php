@@ -93,7 +93,7 @@ class School extends Model
         $central = collect(config('saas.central_domains', []))
             ->reject(fn ($d) => in_array($d, ['localhost', '127.0.0.1', '::1'], true))
             ->first()
-            ?: 'surokkhait.com';
+            ?: 'school.xeneex.com';
         $scheme = parse_url((string) config('app.url'), PHP_URL_SCHEME) ?: 'http';
 
         return $scheme.'://'.$this->slug.'.'.$central;

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { CheckCircle2, LoaderCircle } from 'lucide-vue-next';
+import { Building2, CheckCircle2, LoaderCircle } from 'lucide-vue-next';
 import FormField from '../../Components/FormField.vue';
 import PasswordInput from '../../Components/PasswordInput.vue';
 import { useNetworkStore } from '../../Stores/network';
@@ -14,23 +14,34 @@ const form = useForm({
     email: isDemo ? 'admin@example.com' : '',
     password: isDemo ? 'password' : '',
     remember: true,
+    selected_user_id: null,
 });
 
 const status = computed(() => page.props.flash?.status);
+const loginAccounts = computed(() => page.props.flash?.login_accounts || []);
 
 function submit() {
-    form.post('/admin', {
-        onFinish: () => form.reset('password'),
+    form.post('/login', {
+        onFinish: () => {
+            if (!loginAccounts.value.length) {
+                form.reset('password');
+            }
+        },
     });
+}
+
+function selectAccount(accountId) {
+    form.selected_user_id = accountId;
+    submit();
 }
 </script>
 
 <template>
-    <Head title="Sign in" />
+    <Head title="Sign in — My School" />
 
     <div class="mb-6">
-        <h1 class="text-xl font-semibold text-slate-900 dark:text-white">Sign in</h1>
-        <p class="mt-1 text-sm text-slate-500">Admin, super admin, teachers and staff</p>
+        <h1 class="text-xl font-semibold text-slate-900 dark:text-white">My School</h1>
+        <p class="text-sm text-slate-500">Sign in with your email, phone, or ID</p>
     </div>
 
     <div
@@ -41,8 +52,35 @@ function submit() {
         <CheckCircle2 class="mt-0.5 size-4 shrink-0" /> {{ status }}
     </div>
 
+    <div
+        v-if="form.errors.account_selection && loginAccounts.length"
+        class="mb-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10"
+    >
+        <p class="font-medium text-amber-900 dark:text-amber-200">{{ form.errors.account_selection }}</p>
+        <div class="space-y-1.5">
+            <button
+                v-for="acc in loginAccounts"
+                :key="acc.id"
+                type="button"
+                class="flex w-full items-center justify-between rounded-lg border border-amber-200 bg-white px-3 py-2 text-left transition hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+                @click="selectAccount(acc.id)"
+            >
+                <div>
+                    <div class="font-medium text-slate-900 dark:text-white">{{ acc.name }}</div>
+                    <div class="flex items-center gap-1.5 text-xs text-slate-500">
+                        <Building2 class="size-3" />
+                        <span>{{ acc.school_name }}</span>
+                        <span>·</span>
+                        <span class="capitalize">{{ acc.role.replace('_', ' ') }}</span>
+                    </div>
+                </div>
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Continue →</span>
+            </button>
+        </div>
+    </div>
+
     <form class="space-y-4" novalidate @submit.prevent="submit">
-        <FormField label="Email or user ID" for="email" :error="form.errors.email">
+        <FormField label="Email, phone, or user ID" for="email" :error="form.errors.email">
             <input
                 id="email"
                 v-model="form.email"
@@ -54,6 +92,7 @@ function submit() {
                 autofocus
                 class="input"
                 :class="{ 'input-error': form.errors.email }"
+                @input="form.selected_user_id = null"
             />
         </FormField>
 
@@ -74,13 +113,4 @@ function submit() {
             {{ form.processing ? 'Signing in…' : 'Sign in' }}
         </button>
     </form>
-
-    <p class="mt-5 text-center text-sm text-slate-500">
-        Staff app (QR login)?
-        <Link href="/app" class="font-medium text-slate-800 hover:underline dark:text-slate-200">Open app login</Link>
-    </p>
-    <p class="mt-2 text-center text-sm text-slate-500">
-        Student or parent?
-        <Link href="/student-login" class="font-medium text-slate-800 hover:underline dark:text-slate-200">Portal login</Link>
-    </p>
 </template>

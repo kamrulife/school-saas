@@ -168,7 +168,6 @@ export const sidebarNav = [
             { name: 'Push notification', href: '/push', permission: 'push', roles: A },
             { name: 'Notification notes', href: '/r/notification-notes', permission: 'notification_notes', roles: A },
             { name: 'Messages', href: '/messages', icon: MessageSquare, permission: 'messages', roles: ALL },
-            { name: 'Live chat', href: '/live-chat', icon: MessageSquare, permission: 'messages', roles: ALL },
         ]
     },
     {

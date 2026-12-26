@@ -31,22 +31,52 @@ class FeeController extends Controller
             'q' => trim((string) $request->query('q', '')),
             'status' => (string) $request->query('status', ''),
             'class_id' => (string) $request->query('class_id', ''),
+            'fee_item' => trim((string) $request->query('fee_item', '')),
+            'from_date' => (string) $request->query('from_date', ''),
+            'to_date' => (string) $request->query('to_date', ''),
         ];
 
-        $page = Invoice::with(['student:id,name,student_uid,school_class_id', 'student.schoolClass:id,name', 'feeHead:id,name'])
+        $baseQuery = Invoice::query()
             ->when($filters['status'] !== '', fn ($q) => $q->where('status', $filters['status']))
             ->when($filters['class_id'] !== '', fn ($q) => $q->whereHas('student', fn ($s) => $s->where('school_class_id', $filters['class_id'])))
+            ->when($filters['fee_item'] !== '', function ($q) use ($filters) {
+                $item = $filters['fee_item'];
+                $q->where(fn ($w) => $w->where('title', $item)
+                    ->orWhereHas('feeHead', fn ($fh) => $fh->where('name', $item)));
+            })
+            ->when($filters['from_date'] !== '', fn ($q) => $q->whereDate('created_at', '>=', $filters['from_date']))
+            ->when($filters['to_date'] !== '', fn ($q) => $q->whereDate('created_at', '<=', $filters['to_date']))
             ->when($filters['q'] !== '', function ($q) use ($filters) {
                 $like = '%'.addcslashes($filters['q'], '%_\\').'%';
                 $q->where(fn ($w) => $w->where('invoice_no', 'like', $like)
                     ->orWhere('title', 'like', $like)
                     ->orWhereHas('student', fn ($s) => $s->where('name', 'like', $like)->orWhere('student_uid', 'like', $like)));
-            })
+            });
+
+        $page = (clone $baseQuery)
+            ->with(['student:id,name,student_uid,school_class_id,roll_no', 'student.schoolClass:id,name', 'feeHead:id,name'])
             ->latest()
             ->paginate(20)
             ->withQueryString();
 
-        $due = (float) Invoice::whereIn('status', ['unpaid', 'partial'])->get()->sum(fn (Invoice $i) => $i->due());
+        if ($filters['fee_item'] !== '' || $filters['from_date'] !== '' || $filters['to_date'] !== '') {
+            $filteredInvoices = (clone $baseQuery)->get();
+            $collected = (float) $filteredInvoices->sum(fn (Invoice $i) => (float) $i->paid);
+            $due = (float) $filteredInvoices->whereIn('status', ['unpaid', 'partial'])->sum(fn (Invoice $i) => $i->due());
+        } else {
+            $collected = (float) Payment::sum('amount');
+            $due = (float) Invoice::whereIn('status', ['unpaid', 'partial'])->get()->sum(fn (Invoice $i) => $i->due());
+        }
+
+        $feeItems = FeeHead::query()
+            ->orderBy('name')
+            ->pluck('name')
+            ->merge(Invoice::query()->whereNotNull('title')->where('title', '!=', '')->distinct()->pluck('title'))
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
         return Inertia::render('Admin/Fees/Index', [
             'invoices' => $page->getCollection()->map(fn (Invoice $i) => $this->row($i))->values(),
@@ -75,9 +105,17 @@ class FeeController extends Controller
                     'amount' => (float) $f->amount,
                     'charge_day' => (int) $f->charge_day,
                 ])->values(),
+            'fee_items' => $feeItems,
+            'trashed_invoices' => Invoice::onlyTrashed()
+                ->with(['student:id,name,student_uid,school_class_id,roll_no', 'student.schoolClass:id,name', 'feeHead:id,name'])
+                ->latest('deleted_at')
+                ->limit(50)
+                ->get()
+                ->map(fn (Invoice $i) => $this->row($i))
+                ->values(),
             'stats' => [
-                ['label' => 'Collected', 'value' => (float) Payment::sum('amount'), 'type' => 'money'],
-                ['label' => 'Outstanding', 'value' => $due, 'type' => 'money'],
+                ['label' => 'Collected', 'value' => $collected, 'type' => 'money'],
+                ['label' => 'Due', 'value' => $due, 'type' => 'money'],
             ],
         ]);
     }
@@ -322,6 +360,141 @@ class FeeController extends Controller
         return back()->with('success', "Payment recorded and added to {$fund->name}.");
     }
 
+    public function bulkCollect(Request $request, InventoryService $inventory): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['required', 'integer'],
+            'inventory_fund_id' => ['required', 'exists:inventory_funds,id'],
+            'method' => ['required', Rule::in(['cash', 'bank', 'bkash', 'nagad', 'card', 'other'])],
+            'paid_on' => ['required', 'date'],
+        ]);
+
+        $fund = FeeFunds::resolve((int) $data['inventory_fund_id']);
+        $invoices = Invoice::with('student:id,name')->whereIn('id', $data['ids'])->get();
+        $collectedCount = 0;
+        $totalAmount = 0.0;
+
+        DB::transaction(function () use ($request, $invoices, $inventory, $fund, $data, &$collectedCount, &$totalAmount) {
+            foreach ($invoices as $invoice) {
+                $due = round((float) $invoice->due(), 2);
+                if ($due <= 0) {
+                    continue;
+                }
+
+                Payment::create([
+                    'receipt_no' => Serial::next('payments', 'receipt_no', 'RCP-'.date('Y').'-'),
+                    'invoice_id' => $invoice->id,
+                    'inventory_fund_id' => $fund->id,
+                    'amount' => $due,
+                    'method' => $data['method'],
+                    'paid_on' => $data['paid_on'],
+                    'received_by' => $request->user()->id,
+                ]);
+
+                $invoice->refreshTotals();
+                $inventory->depositFund($fund, $due);
+
+                Transaction::create([
+                    'type' => 'income',
+                    'category' => 'Fees',
+                    'amount' => $due,
+                    'date' => $data['paid_on'],
+                    'note' => $invoice->invoice_no.' · '.$invoice->student?->name.' · Fund: '.$fund->name,
+                    'created_by' => $request->user()->id,
+                ]);
+
+                $collectedCount++;
+                $totalAmount += $due;
+            }
+        });
+
+        if ($collectedCount === 0) {
+            return back()->with('info', 'Selected invoices are already paid.');
+        }
+
+        Activity::record(
+            $request->user()->id,
+            'payment.bulk_received',
+            "Collected {$totalAmount} across {$collectedCount} invoice(s) → {$fund->name}",
+            'success',
+            $totalAmount,
+        );
+
+        return back()->with('success', "Collected {$collectedCount} invoice(s) into {$fund->name}.");
+    }
+
+    public function bulkDelete(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['required', 'integer'],
+        ]);
+
+        $count = Invoice::whereIn('id', $data['ids'])->delete();
+
+        Activity::record($request->user()->id, 'invoice.bulk_deleted', "Deleted {$count} invoice(s)", 'warning');
+
+        return back()->with('success', "{$count} invoice(s) deleted.");
+    }
+
+    public function restore(Request $request, int $invoice): RedirectResponse
+    {
+        $record = Invoice::onlyTrashed()->findOrFail($invoice);
+        $record->restore();
+
+        Activity::record($request->user()->id, 'invoice.restored', "Restored {$record->invoice_no}", 'success');
+
+        return back()->with('success', 'Invoice restored.');
+    }
+
+    public function bulkReceipts(Request $request)
+    {
+        $ids = collect(explode(',', (string) $request->query('ids', '')))
+            ->map(fn ($id) => (int) trim($id))
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values();
+
+        $invoices = Invoice::with(['student:id,name,student_uid,school_class_id,roll_no', 'student.schoolClass:id,name', 'feeHead:id,name'])
+            ->whereIn('id', $ids)
+            ->get();
+
+        $rows = $invoices->map(function (Invoice $inv) {
+            $student = e($inv->student?->name ?? 'Student');
+            $class = e($inv->student?->schoolClass?->name ?? '-');
+            $roll = $inv->student?->roll_no ? ' · Roll '.$inv->student->roll_no : '';
+            $title = e($inv->title);
+            $invNo = e($inv->invoice_no);
+            $amount = number_format((float) $inv->amount, 2);
+            $paid = number_format((float) $inv->paid, 2);
+            $due = number_format((float) $inv->due(), 2);
+
+            return "<div style='border:1px solid #d7e3db;border-radius:8px;padding:16px;margin-bottom:16px;page-break-inside:avoid;'>
+                <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'>
+                    <strong>{$invNo}</strong>
+                    <span>{$title}</span>
+                </div>
+                <div style='font-size:14px;margin-bottom:8px;'>Student: <strong>{$student}</strong> ({$class}{$roll})</div>
+                <div style='display:flex;gap:16px;font-size:14px;'>
+                    <span>Amount: <strong>{$amount}</strong></span>
+                    <span>Paid: <strong>{$paid}</strong></span>
+                    <span>Due: <strong>{$due}</strong></span>
+                </div>
+            </div>";
+        })->implode('');
+
+        $html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Bulk Receipts</title></head><body style='font-family:system-ui,sans-serif;max-width:780px;margin:24px auto;padding:0 16px;'>
+            <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;'>
+                <h2 style='margin:0;'>Fee Receipts</h2>
+                <button onclick='window.print()' style='padding:8px 14px;cursor:pointer;'>Print</button>
+            </div>
+            {$rows}
+        </body></html>";
+
+        return response($html);
+    }
+
     private function row(Invoice $i): array
     {
         return [
@@ -333,6 +506,7 @@ class FeeController extends Controller
             'student_name' => $i->student?->name,
             'student_uid' => $i->student?->student_uid,
             'class_name' => $i->student?->schoolClass?->name,
+            'roll' => $i->student?->roll_no,
             'fee_head' => $i->feeHead?->name,
             'amount' => $i->amount,
             'discount' => $i->discount,

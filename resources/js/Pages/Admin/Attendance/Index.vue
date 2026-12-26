@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
+import jsQR from 'jsqr';
 import {
     ArrowLeft,
     Briefcase,
@@ -11,7 +12,9 @@ import {
     Clock3,
     Cpu,
     QrCode,
+    RefreshCw,
     Settings2,
+    User,
     UserCheck,
     UserX,
     Users,
@@ -26,6 +29,7 @@ const props = defineProps({
     staffSummary: { type: Object, required: true },
     staffRows: { type: Array, default: () => [] },
     recentPunches: { type: Array, default: () => [] },
+    scanLogs: { type: Array, default: () => [] },
     settings: { type: Object, required: true },
     lookups: { type: Object, required: true },
 });
@@ -37,6 +41,7 @@ const tab = ref(props.filters.tab || 'all');
 const view = ref(props.filters.view || 'students');
 const activeMode = ref(null); // null = 3-card hub, 'zkteco' | 'manual' | 'qr'
 const showSettings = ref(false);
+const showLateModal = ref(false);
 const code = ref('');
 
 // Manual attendance state
@@ -60,7 +65,13 @@ watch(
     (rows) => {
         const next = {};
         for (const r of rows) {
-            next[r.id] = ['present', 'late', 'absent', 'leave'].includes(r.status) ? r.status : 'present';
+            if (r.status === 'present' || r.status === 'late') {
+                next[r.id] = 'present';
+            } else if (r.status === 'leave') {
+                next[r.id] = 'leave';
+            } else {
+                next[r.id] = 'absent';
+            }
         }
         manualStatuses.value = next;
     },
@@ -105,63 +116,206 @@ function saveManualAttendance() {
 
 // QR / ID Card attendance state
 const videoEl = ref(null);
+const canvasEl = ref(null);
 const cameraActive = ref(false);
 const cameraError = ref('');
-const qrSupported = ref(typeof window !== 'undefined' && 'BarcodeDetector' in window);
-const scanLogs = ref([]);
+const cameraInfo = ref('');
+const videoDevices = ref([]);
+const selectedDeviceId = ref('');
+const facingMode = ref('environment');
+const isMirrored = ref(false);
+const scanLogs = ref([...props.scanLogs]);
+const lastScannedStudent = ref(null);
+
+watch(
+    () => props.scanLogs,
+    (rows) => {
+        scanLogs.value = [...(rows || [])];
+    },
+);
 const manualQrCode = ref('');
 const qrProcessing = ref(false);
 let mediaStream = null;
-let scanTimer = null;
+let rafId = null;
+let lastFrameAt = 0;
+let popupTimer = null;
 const recentScanGuard = new Map();
+const recentErrorGuard = new Map();
 
-async function startCamera() {
+function normalizeQrCode(raw) {
+    let val = String(raw || '').trim();
+    if (!val) return '';
+    if (val.includes('/teachers/')) {
+        try {
+            const u = new URL(val);
+            const parts = u.pathname.split('/').filter(Boolean);
+            return `TCH:${parts[parts.length - 1] || val}`;
+        } catch {
+            const parts = val.split('/').filter(Boolean);
+            return `TCH:${parts[parts.length - 1] || val}`;
+        }
+    }
+    if (val.includes('/id/')) {
+        try {
+            const u = new URL(val);
+            const parts = u.pathname.split('/').filter(Boolean);
+            val = parts[parts.length - 1] || val;
+        } catch {
+            const parts = val.split('/').filter(Boolean);
+            val = parts[parts.length - 1] || val;
+        }
+    }
+    return val.replace(/^STU:/i, '').trim();
+}
+
+async function loadVideoDevices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        videoDevices.value = all.filter((d) => d.kind === 'videoinput');
+    } catch {
+        // ignore enumerate error
+    }
+}
+
+async function openMediaStream() {
+    const attempts = [];
+    if (selectedDeviceId.value) {
+        attempts.push({ video: { deviceId: { exact: selectedDeviceId.value } }, audio: false });
+    }
+    attempts.push({ video: { facingMode: { exact: facingMode.value } }, audio: false });
+    attempts.push({ video: { facingMode: { ideal: facingMode.value } }, audio: false });
+    attempts.push({ video: true, audio: false });
+
+    let lastErr = null;
+    for (const constraints of attempts) {
+        try {
+            return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+            lastErr = err;
+            if (err?.name === 'NotAllowedError' || err?.name === 'NotReadableError') {
+                throw err;
+            }
+        }
+    }
+    throw lastErr;
+}
+
+async function startCamera(retried = false) {
+    stopCamera();
     cameraError.value = '';
+    cameraInfo.value = '';
     if (!navigator.mediaDevices?.getUserMedia) {
         cameraError.value = 'Camera access is not supported in this browser.';
         return;
     }
     try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment' },
-            audio: false,
-        });
+        mediaStream = await openMediaStream();
+        loadVideoDevices();
+        const activeTrack = mediaStream.getVideoTracks()[0];
+        const activeId = activeTrack?.getSettings?.().deviceId;
+        if (activeId) {
+            selectedDeviceId.value = activeId;
+        }
+        if (activeTrack?.label) {
+            cameraInfo.value = activeTrack.label;
+        }
         cameraActive.value = true;
         if (videoEl.value) {
             videoEl.value.srcObject = mediaStream;
             await videoEl.value.play();
         }
-        if (qrSupported.value) {
-            const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-            const loop = async () => {
-                if (!cameraActive.value || !videoEl.value) return;
-                try {
-                    if (videoEl.value.readyState >= 2) {
-                        const codes = await detector.detect(videoEl.value);
-                        if (codes.length && codes[0].rawValue) {
-                            await handleQrDetected(codes[0].rawValue);
+
+        const hasBarcodeDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window;
+        const detector = hasBarcodeDetector ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+        if (detector && canvasEl.value) {
+            canvasEl.value.width = 64;
+            canvasEl.value.height = 64;
+            detector.detect(canvasEl.value).catch(() => {});
+        }
+        let cachedCtx = null;
+
+        const tick = (ts) => {
+            if (!cameraActive.value || !videoEl.value) return;
+            if (!qrProcessing.value && ts - lastFrameAt >= 40 && videoEl.value.readyState >= 2) {
+                lastFrameAt = ts;
+                if (detector) {
+                    detector
+                        .detect(videoEl.value)
+                        .then((codes) => {
+                            if (codes.length && codes[0].rawValue) {
+                                handleQrDetected(codes[0].rawValue);
+                            }
+                        })
+                        .catch(() => {});
+                } else if (canvasEl.value && videoEl.value.videoWidth > 0) {
+                    const vw = videoEl.value.videoWidth;
+                    const vh = videoEl.value.videoHeight;
+                    const targetW = Math.min(360, vw);
+                    const targetH = Math.round((vh / vw) * targetW);
+                    if (canvasEl.value.width !== targetW || canvasEl.value.height !== targetH) {
+                        canvasEl.value.width = targetW;
+                        canvasEl.value.height = targetH;
+                        cachedCtx = canvasEl.value.getContext('2d', { willReadFrequently: true });
+                    }
+                    if (cachedCtx) {
+                        cachedCtx.drawImage(videoEl.value, 0, 0, targetW, targetH);
+                        const img = cachedCtx.getImageData(0, 0, targetW, targetH);
+                        const decoded = jsQR(img.data, targetW, targetH, { inversionAttempts: 'dontInvert' });
+                        if (decoded?.data) {
+                            handleQrDetected(decoded.data);
                         }
                     }
-                } catch {
-                    // ignore frame decode errors
                 }
-                if (cameraActive.value) {
-                    scanTimer = window.setTimeout(loop, 350);
-                }
-            };
-            scanTimer = window.setTimeout(loop, 350);
-        }
+            }
+            if (cameraActive.value) {
+                rafId = window.requestAnimationFrame(tick);
+            }
+        };
+        rafId = window.requestAnimationFrame(tick);
     } catch (err) {
-        cameraError.value = err?.message || 'Unable to access camera. Check browser permissions.';
+        if (err?.name === 'NotReadableError' && !retried) {
+            await new Promise((r) => setTimeout(r, 200));
+            return startCamera(true);
+        }
+        if (err?.name === 'NotReadableError') {
+            cameraError.value = 'Camera is in use by another app or unreadable.';
+        } else if (err?.name === 'OverconstrainedError') {
+            cameraError.value = 'Selected camera constraints are not supported on this device.';
+        } else if (err?.name === 'NotAllowedError') {
+            cameraError.value = 'Camera permission denied. Please allow camera access.';
+        } else {
+            cameraError.value = err?.message || 'Unable to access camera.';
+        }
         stopCamera();
     }
 }
 
+async function flipCamera() {
+    await loadVideoDevices();
+    if (videoDevices.value.length > 1) {
+        const currentId = selectedDeviceId.value || mediaStream?.getVideoTracks()?.[0]?.getSettings?.().deviceId;
+        const idx = videoDevices.value.findIndex((d) => d.deviceId === currentId);
+        const next = videoDevices.value[(idx + 1) % videoDevices.value.length];
+        selectedDeviceId.value = next.deviceId;
+        await startCamera();
+        return;
+    }
+
+    isMirrored.value = !isMirrored.value;
+    const label = mediaStream?.getVideoTracks()?.[0]?.label;
+    cameraInfo.value = label
+        ? `${label} (${isMirrored.value ? 'Flipped' : 'Normal'})`
+        : isMirrored.value
+          ? 'Preview flipped'
+          : 'Preview normal';
+}
+
 function stopCamera() {
     cameraActive.value = false;
-    if (scanTimer) {
-        clearTimeout(scanTimer);
-        scanTimer = null;
+    if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
     }
     if (mediaStream) {
         mediaStream.getTracks().forEach((t) => t.stop());
@@ -173,15 +327,15 @@ function stopCamera() {
 }
 
 async function handleQrDetected(rawCode) {
-    const clean = String(rawCode || '').trim();
+    const clean = normalizeQrCode(rawCode);
     if (!clean || qrProcessing.value) return;
 
     const now = Date.now();
-    const last = recentScanGuard.get(clean);
-    if (last && now - last < 5000) {
-        return;
-    }
-    recentScanGuard.set(clean, now);
+    const lastSuccess = recentScanGuard.get(clean);
+    if (lastSuccess && now - lastSuccess < 1800) return;
+
+    const lastErr = recentErrorGuard.get(clean);
+    if (lastErr && now - lastErr < 2500) return;
 
     qrProcessing.value = true;
     try {
@@ -190,19 +344,49 @@ async function handleQrDetected(rawCode) {
             { code: clean, date: date.value },
             { headers: { Accept: 'application/json' } },
         );
-        scanLogs.value.unshift({
-            id: `${now}-${clean}`,
-            code: clean,
-            name: data.student?.name || clean,
-            student_uid: data.student?.student_uid || clean,
-            status: data.status || 'present',
-            duplicate: Boolean(data.duplicate),
-            message: data.message,
-            time: new Date().toLocaleTimeString(),
-            ok: true,
-        });
-        if (scanLogs.value.length > 25) scanLogs.value.pop();
+        recentScanGuard.set(clean, now);
+        const isAlready = data.status === 'already_present' || Boolean(data.duplicate);
+        const firstStatus = data.first_status || data.status || 'present';
+        const firstScannedAt = data.first_scanned_at || data.time || new Date().toLocaleTimeString();
+        const userType = data.user_type || data.student?.user_type || 'student';
+
+        if (data.student) {
+            lastScannedStudent.value = {
+                ...data.student,
+                user_type: userType,
+                status: firstStatus,
+                duplicate: isAlready,
+                time: firstScannedAt,
+            };
+            if (popupTimer) clearTimeout(popupTimer);
+            popupTimer = window.setTimeout(() => {
+                lastScannedStudent.value = null;
+                popupTimer = null;
+            }, 2000);
+
+            if (!isAlready) {
+                const logId = userType === 'teacher' ? `tch-${data.student.id}` : `stu-${data.student.id}`;
+                scanLogs.value = scanLogs.value.filter(
+                    (row) => row.id !== logId && row.person_key !== `${userType}:${data.student.id}`,
+                );
+                scanLogs.value.unshift({
+                    id: logId,
+                    person_key: `${userType}:${data.student.id}`,
+                    user_type: userType,
+                    name: data.student.name || clean,
+                    avatar_url: data.student.photo_url || null,
+                    class_name: data.student.class_name || null,
+                    roll_no: data.student.roll_no ?? null,
+                    status: firstStatus,
+                    duplicate: false,
+                    time: firstScannedAt,
+                    ok: true,
+                });
+                if (scanLogs.value.length > 50) scanLogs.value.pop();
+            }
+        }
     } catch (err) {
+        recentErrorGuard.set(clean, now);
         const msg = err?.response?.data?.message || 'Scan failed.';
         scanLogs.value.unshift({
             id: `${now}-${clean}`,
@@ -228,12 +412,17 @@ function submitManualQr() {
 }
 
 watch(activeMode, (mode) => {
-    if (mode !== 'qr') {
+    if (mode === 'qr') {
+        startCamera();
+    } else {
         stopCamera();
     }
 });
 
-onBeforeUnmount(stopCamera);
+onBeforeUnmount(() => {
+    stopCamera();
+    if (popupTimer) clearTimeout(popupTimer);
+});
 
 const settingsForm = useForm({
     late_after: props.settings.late_after,
@@ -326,7 +515,7 @@ function statusClass(status) {
 
 <template>
     <Head title="Attendance control" />
-    <PageHeader v-if="activeMode !== 'manual'" title="Attendance control" subtitle="Choose ZKTeco device, Manual attendance, or ID Card QR scan.">
+    <PageHeader v-if="activeMode !== 'manual' && activeMode !== 'qr'" title="Attendance control" subtitle="Choose ZKTeco device, Manual attendance, or ID Card QR scan.">
         <template #actions>
             <button v-if="activeMode" type="button" class="btn btn-secondary" @click="activeMode = null">
                 <ArrowLeft class="size-4" /> Back to Hub
@@ -339,7 +528,7 @@ function statusClass(status) {
     </PageHeader>
 
     <!-- 3-Card Attendance Hub -->
-    <div v-if="!activeMode" class="mb-6 grid gap-4 md:grid-cols-3">
+    <div v-if="!activeMode" class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         <button
             type="button"
             class="card group flex flex-col justify-between p-6 text-left transition hover:-translate-y-0.5 hover:ring-2 hover:ring-brand-500/40"
@@ -504,70 +693,210 @@ function statusClass(status) {
     <!-- ID Card QR Attendance Mode -->
     <div v-else-if="activeMode === 'qr'" class="grid gap-4 lg:grid-cols-2">
         <div class="card space-y-4 p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h3 class="font-semibold text-slate-900 dark:text-white">ID Card QR Scanner</h3>
-                    <p class="text-xs text-slate-500">Point the camera at a student ID card QR code.</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <input v-model="date" type="date" class="input w-auto" />
-                    <button v-if="!cameraActive" type="button" class="btn btn-primary" @click="startCamera">
-                        <Camera class="size-4" /> Start Camera
-                    </button>
-                    <button v-else type="button" class="btn btn-secondary" @click="stopCamera">
-                        <CameraOff class="size-4" /> Stop Camera
-                    </button>
-                </div>
+            <div v-if="videoDevices.length > 1" class="flex justify-end">
+                <select
+                    v-model="selectedDeviceId"
+                    class="input w-auto text-xs"
+                    @change="cameraActive && startCamera()"
+                >
+                    <option value="">Default Camera</option>
+                    <option v-for="(d, idx) in videoDevices" :key="d.deviceId" :value="d.deviceId">
+                        {{ d.label || `Camera ${idx + 1}` }}
+                    </option>
+                </select>
             </div>
 
             <div class="relative overflow-hidden rounded-xl bg-slate-950 aspect-video flex items-center justify-center">
-                <video ref="videoEl" class="h-full w-full object-cover" playsinline muted />
+                <video
+                    ref="videoEl"
+                    class="h-full w-full object-cover transition-transform duration-200"
+                    :class="{ '-scale-x-100': isMirrored }"
+                    playsinline
+                    muted
+                />
+                <canvas ref="canvasEl" class="hidden" />
+                <button
+                    v-if="cameraActive"
+                    type="button"
+                    class="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900/75 px-2.5 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-slate-900"
+                    title="Flip Camera"
+                    @click="flipCamera"
+                >
+                    <RefreshCw class="size-3.5" /> Flip
+                </button>
                 <div v-if="!cameraActive" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400">
                     <QrCode class="size-10 opacity-60" />
-                    <p class="text-xs">Camera is off. Click "Start Camera" to scan.</p>
+                    <button type="button" class="btn btn-primary btn-sm" @click="startCamera">
+                        <Camera class="size-4" /> Start Camera
+                    </button>
                 </div>
             </div>
 
             <p v-if="cameraError" class="text-xs font-medium text-rose-600 dark:text-rose-400">{{ cameraError }}</p>
-            <p v-if="cameraActive && !qrSupported" class="text-xs text-amber-600 dark:text-amber-400">
-                Native QR detection is not supported in this browser; use the manual ID input below.
-            </p>
 
-            <form class="flex gap-2" @submit.prevent="submitManualQr">
+            <form class="flex items-center gap-2" @submit.prevent="submitManualQr">
                 <input
                     v-model="manualQrCode"
                     type="text"
-                    class="input flex-1"
+                    class="input min-w-0 flex-1"
                     placeholder="Or type/paste QR code (e.g. STU:2600001)"
                 />
-                <button type="submit" class="btn btn-primary" :disabled="qrProcessing">Scan</button>
+                <button type="submit" class="btn btn-primary shrink-0" :disabled="qrProcessing">Scan</button>
+                <button
+                    type="button"
+                    class="btn btn-secondary shrink-0 px-3"
+                    title="Attendance & SMS rules"
+                    aria-label="Attendance & SMS rules"
+                    @click="showLateModal = true"
+                >
+                    <Settings2 class="size-4" />
+                </button>
             </form>
         </div>
 
-        <div class="card overflow-hidden">
-            <header class="border-b border-slate-100 px-4 py-3 dark:border-white/5">
-                <h3 class="font-semibold text-slate-900 dark:text-white">Scan Log</h3>
-                <p class="text-xs text-slate-500">Duplicate scans on the same day are automatically guarded.</p>
-            </header>
-            <div class="max-h-[420px] divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
-                <div v-for="item in scanLogs" :key="item.id" class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+        <!-- Attendance & SMS Rules Modal -->
+        <div
+            v-if="showLateModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+            @click="showLateModal = false"
+        >
+            <div class="card w-full max-w-md space-y-4 p-5 shadow-2xl" @click.stop>
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold text-slate-900 dark:text-white">Attendance &amp; SMS rules</h3>
+                    <button type="button" class="text-xs text-slate-400 hover:text-slate-600" @click="showLateModal = false">
+                        Close
+                    </button>
+                </div>
+                <form
+                    class="space-y-4"
+                    @submit.prevent="settingsForm.post('/attendance/settings', { preserveScroll: true, onSuccess: () => (showLateModal = false) })"
+                >
                     <div>
-                        <p class="font-medium text-slate-900 dark:text-white">{{ item.name }}</p>
-                        <p class="text-xs text-slate-500">{{ item.student_uid }} · {{ item.message }}</p>
+                        <label class="label">Late after</label>
+                        <input v-model="settingsForm.late_after" type="time" class="input" required />
+                        <p v-if="settingsForm.errors.late_after" class="field-error">{{ settingsForm.errors.late_after }}</p>
                     </div>
-                    <div class="text-right">
-                        <span
-                            class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize"
-                            :class="item.duplicate ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200' : item.ok ? statusClass(item.status) : 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200'"
+                    <div class="space-y-2 text-sm">
+                        <label class="flex items-center gap-2"><input v-model="settingsForm.sms_clock_in" type="checkbox" class="size-4 accent-brand-600" /> SMS on Clock In</label>
+                        <label class="flex items-center gap-2"><input v-model="settingsForm.sms_clock_out" type="checkbox" class="size-4 accent-brand-600" /> SMS on Clock Out</label>
+                        <label class="flex items-center gap-2"><input v-model="settingsForm.sms_absent" type="checkbox" class="size-4 accent-brand-600" /> SMS on Absent</label>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="btn btn-ghost" @click="showLateModal = false">Cancel</button>
+                        <button type="submit" class="btn btn-primary" :disabled="settingsForm.processing">Save rules</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <div
+                v-if="lastScannedStudent"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                @click="lastScannedStudent = null"
+            >
+                <div class="card w-full max-w-md p-5 shadow-2xl ring-1 ring-slate-200 dark:ring-white/10" @click.stop>
+                    <div class="flex items-start gap-4">
+                        <img
+                            v-if="lastScannedStudent.photo_url"
+                            :src="lastScannedStudent.photo_url"
+                            :alt="lastScannedStudent.name"
+                            class="size-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-200 dark:ring-white/10"
+                        />
+                        <div
+                            v-else
+                            class="flex size-16 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400 ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/10"
                         >
-                            {{ item.duplicate ? 'Duplicate' : item.status }}
-                        </span>
-                        <p class="mt-1 text-[11px] text-slate-400">{{ item.time }}</p>
+                            <User class="size-8" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="text-base font-bold text-slate-900 dark:text-white">{{ lastScannedStudent.name }}</h4>
+                                    <p class="text-xs text-slate-500">ID: {{ lastScannedStudent.student_uid || '—' }}</p>
+                                </div>
+                                <div class="text-right">
+                                    <span
+                                        class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize"
+                                        :class="lastScannedStudent.duplicate ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200' : statusClass(lastScannedStudent.status)"
+                                    >
+                                        {{ lastScannedStudent.duplicate ? 'Already Marked' : lastScannedStudent.status }}
+                                    </span>
+                                    <p class="mt-0.5 text-[11px] text-slate-400">
+                                        {{ lastScannedStudent.duplicate ? `${lastScannedStudent.status} · ${lastScannedStudent.time}` : lastScannedStudent.time }}
+                                    </p>
+                                </div>
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
+                                <div>
+                                    <dt class="text-slate-400">Class</dt>
+                                    <dd class="font-medium text-slate-700 dark:text-slate-200">
+                                        {{ lastScannedStudent.class_name || '—' }}{{ lastScannedStudent.section_name ? ` (${lastScannedStudent.section_name})` : '' }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-slate-400">Roll</dt>
+                                    <dd class="font-medium text-slate-700 dark:text-slate-200">{{ lastScannedStudent.roll_no ?? '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-slate-400">Father</dt>
+                                    <dd class="truncate font-medium text-slate-700 dark:text-slate-200">{{ lastScannedStudent.father_name || '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-slate-400">Phone</dt>
+                                    <dd class="font-medium text-slate-700 dark:text-slate-200">{{ lastScannedStudent.phone || '—' }}</dd>
+                                </div>
+                                <div class="col-span-2">
+                                    <dt class="text-slate-400">Address</dt>
+                                    <dd class="truncate font-medium text-slate-700 dark:text-slate-200">{{ lastScannedStudent.address || '—' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
                     </div>
                 </div>
-                <p v-if="!scanLogs.length" class="px-4 py-10 text-center text-sm text-slate-400">
-                    No scans yet in this session.
-                </p>
+            </div>
+
+            <div class="card overflow-hidden">
+                <div class="max-h-[420px] divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
+                    <div v-for="item in scanLogs" :key="item.id" class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <img
+                                v-if="item.avatar_url"
+                                :src="item.avatar_url"
+                                :alt="item.name"
+                                class="size-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/10"
+                                @error="item.avatar_url = null"
+                            />
+                            <div
+                                v-else
+                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/10"
+                            >
+                                <User class="size-4" />
+                            </div>
+                            <div class="min-w-0">
+                                <p class="truncate font-medium text-slate-900 dark:text-white">{{ item.name }}</p>
+                                <p
+                                    v-if="item.user_type !== 'teacher' && (item.class_name || item.roll_no !== null)"
+                                    class="truncate text-xs text-slate-500"
+                                >
+                                    {{ [item.class_name, item.roll_no !== null && item.roll_no !== undefined ? `Roll ${item.roll_no}` : ''].filter(Boolean).join(' · ') }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <span
+                                class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                :class="!item.ok ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200' : item.user_type === 'teacher' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200' : 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200'"
+                            >
+                                {{ !item.ok ? 'Error' : item.user_type === 'teacher' ? 'Employee' : 'Student' }}
+                            </span>
+                            <p class="mt-1 text-[11px] text-slate-400">{{ item.time }}</p>
+                        </div>
+                    </div>
+                    <p v-if="!scanLogs.length" class="px-4 py-10 text-center text-sm text-slate-400">
+                        No scans yet in this session.
+                    </p>
+                </div>
             </div>
         </div>
     </div>

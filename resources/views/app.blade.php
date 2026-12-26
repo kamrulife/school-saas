@@ -7,10 +7,14 @@
 
     {{-- PWA / native-app feel --}}
     <link rel="manifest" href="/manifest.webmanifest">
-    @if ($site['favicon_url'])
-        <link rel="icon" href="{{ $site['favicon_url'] }}">
-    @else
-        <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    @php
+        $saasFavicon = \App\Services\SaasContent::all()['favicon_url'] ?? '';
+        $siteFavicon = ($site['favicon_url'] ?? '') !== '/icons/icon.svg' ? ($site['favicon_url'] ?? '') : '';
+        $faviconUrl = $saasFavicon ?: $siteFavicon;
+    @endphp
+    @if ($faviconUrl)
+        <link rel="icon" href="{{ $faviconUrl }}?v={{ md5($faviconUrl) }}">
+        <link rel="shortcut icon" href="{{ $faviconUrl }}?v={{ md5($faviconUrl) }}">
     @endif
     <link rel="apple-touch-icon" href="{{ $site['pwa_icon_url'] }}">
     <meta name="theme-color" content="#f6f7fb" id="theme-color">
