@@ -94,8 +94,161 @@ class PortalController extends Controller
     public function profile(Request $request): Response
     {
         return $this->page($request, 'profile', 'Portal/Profile', function ($student) {
-            return ['student' => $this->portal->studentCard($student)];
+            return [
+                'student' => $this->portal->studentCard($student),
+                'profile' => [
+                    'id' => $student->id,
+                    'name' => $student->name,
+                    'name_bn' => $student->name_bn,
+                    'photo_url' => $student->photoUrl(),
+                    'father_photo_url' => $student->fatherPhotoUrl(),
+                    'mother_photo_url' => $student->motherPhotoUrl(),
+                    'gender' => $student->gender ?? 'male',
+                    'date_of_birth' => $student->date_of_birth?->toDateString() ?? '',
+                    'blood_group' => $student->blood_group ?? '',
+                    'religion' => $student->religion ?? '',
+                    'birth_certificate_no' => $student->birth_certificate_no ?? '',
+                    'phone' => $student->phone ?? '',
+                    'email' => $student->email ?? '',
+                    'present_address' => $student->present_address ?? '',
+                    'village' => $student->village ?? '',
+                    'post_office' => $student->post_office ?? '',
+                    'upazila' => $student->upazila ?? '',
+                    'district' => $student->district ?? '',
+                    'permanent_address' => $student->permanent_address ?? '',
+                    'medical_notes' => $student->medical_notes ?? '',
+                    'father_name' => $student->father_name ?? '',
+                    'father_nid' => $student->father_nid ?? '',
+                    'father_phone' => $student->father_phone ?? '',
+                    'father_occupation' => $student->father_occupation ?? '',
+                    'mother_name' => $student->mother_name ?? '',
+                    'mother_nid' => $student->mother_nid ?? '',
+                    'mother_phone' => $student->mother_phone ?? '',
+                    'mother_occupation' => $student->mother_occupation ?? '',
+                    'guardian_name' => $student->guardian_name ?? '',
+                    'guardian_relation' => $student->guardian_relation ?? '',
+                    'guardian_phone' => $student->guardian_phone ?? '',
+                    'emergency_name' => $student->emergency_name ?? '',
+                    'emergency_relation' => $student->emergency_relation ?? '',
+                    'emergency_phone' => $student->emergency_phone ?? '',
+                    'previous_school' => $student->previous_school ?? '',
+                    'previous_class' => $student->previous_class ?? '',
+                    'previous_year' => $student->previous_year ?? '',
+                    'previous_result' => $student->previous_result ?? '',
+                    'previous_tc_no' => $student->previous_tc_no ?? '',
+                    'previous_notes' => $student->previous_notes ?? '',
+                ],
+                'options' => [
+                    'genders' => \App\Models\Student::GENDERS,
+                    'blood_groups' => \App\Models\Student::BLOOD_GROUPS,
+                ],
+            ];
         });
+    }
+
+    public function updateProfile(Request $request, \App\Services\ImageOptimizer $optimizer): \Illuminate\Http\RedirectResponse
+    {
+        $ctx = $this->portal->resolve($request);
+        $student = $ctx['student'];
+        abort_unless($student, 404);
+
+        $user = $request->user();
+        abort_unless($user && (int) $student->school_id === (int) $user->school_id, 403);
+        if ($user->branch_id && $student->branch_id && (int) $student->branch_id !== (int) $user->branch_id) {
+            abort(403);
+        }
+
+        $phone = ['nullable', 'string', 'regex:/^[0-9+\-\s]{6,20}$/'];
+        $nid = ['nullable', 'string', 'regex:/^[0-9]{10,17}$/'];
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'name_bn' => ['nullable', 'string', 'max:120'],
+            'photo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'remove_photo' => ['boolean'],
+            'father_photo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'remove_father_photo' => ['boolean'],
+            'mother_photo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'remove_mother_photo' => ['boolean'],
+            'gender' => ['required', \Illuminate\Validation\Rule::in(\App\Models\Student::GENDERS)],
+            'date_of_birth' => ['required', 'date', 'before:today'],
+            'blood_group' => ['nullable', \Illuminate\Validation\Rule::in(\App\Models\Student::BLOOD_GROUPS)],
+            'religion' => ['nullable', 'string', 'max:30'],
+            'birth_certificate_no' => ['nullable', 'string', 'max:30'],
+            'phone' => [...$phone, \Illuminate\Validation\Rule::unique('students', 'phone')->ignore($student->id)],
+            'email' => ['nullable', 'email', 'max:255', \Illuminate\Validation\Rule::unique('students', 'email')->ignore($student->id)],
+            'present_address' => ['nullable', 'string', 'max:255'],
+            'village' => ['nullable', 'string', 'max:80'],
+            'post_office' => ['nullable', 'string', 'max:80'],
+            'upazila' => ['nullable', 'string', 'max:80'],
+            'district' => ['nullable', 'string', 'max:80'],
+            'permanent_address' => ['nullable', 'string', 'max:255'],
+            'medical_notes' => ['nullable', 'string', 'max:2000'],
+
+            'father_name' => ['nullable', 'string', 'max:120'],
+            'father_nid' => $nid,
+            'father_phone' => $phone,
+            'father_occupation' => ['nullable', 'string', 'max:80'],
+            'mother_name' => ['nullable', 'string', 'max:120'],
+            'mother_nid' => $nid,
+            'mother_phone' => $phone,
+            'mother_occupation' => ['nullable', 'string', 'max:80'],
+            'guardian_name' => ['nullable', 'string', 'max:120'],
+            'guardian_relation' => ['nullable', 'string', 'max:50'],
+            'guardian_phone' => $phone,
+
+            'emergency_name' => ['nullable', 'string', 'max:120'],
+            'emergency_relation' => ['nullable', 'string', 'max:50'],
+            'emergency_phone' => ['required', 'string', 'regex:/^[0-9+\-\s]{6,20}$/'],
+
+            'previous_school' => ['nullable', 'string', 'max:160'],
+            'previous_class' => ['nullable', 'string', 'max:50'],
+            'previous_year' => ['nullable', 'string', 'max:10'],
+            'previous_result' => ['nullable', 'string', 'max:50'],
+            'previous_tc_no' => ['nullable', 'string', 'max:50'],
+            'previous_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $allowedFields = [
+            'name', 'name_bn', 'gender', 'date_of_birth', 'blood_group', 'religion',
+            'birth_certificate_no', 'phone', 'email', 'present_address', 'village',
+            'post_office', 'upazila', 'district', 'permanent_address', 'medical_notes',
+            'father_name', 'father_nid', 'father_phone', 'father_occupation',
+            'mother_name', 'mother_nid', 'mother_phone', 'mother_occupation',
+            'guardian_name', 'guardian_relation', 'guardian_phone',
+            'emergency_name', 'emergency_relation', 'emergency_phone',
+            'previous_school', 'previous_class', 'previous_year', 'previous_result',
+            'previous_tc_no', 'previous_notes',
+        ];
+
+        $attributes = collect($data)->only($allowedFields)->all();
+
+        foreach (['photo' => 'student', 'father_photo' => 'father', 'mother_photo' => 'mother'] as $field => $prefix) {
+            if ($request->hasFile($field)) {
+                if ($student->{$field}) {
+                    \Illuminate\Support\Facades\Storage::disk('students')->delete($student->{$field});
+                }
+                try {
+                    $contents = $optimizer->toWebp($request->file($field), 200 * 1024, 512, square: true);
+                } catch (\RuntimeException) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([$field => 'This image could not be processed. Try a different file.']);
+                }
+                $filename = $prefix.'-'.\Illuminate\Support\Str::uuid().'.webp';
+                \Illuminate\Support\Facades\Storage::disk('students')->put($filename, $contents);
+                $attributes[$field] = $filename;
+            } elseif ($request->boolean('remove_'.$field)) {
+                if ($student->{$field}) {
+                    \Illuminate\Support\Facades\Storage::disk('students')->delete($student->{$field});
+                }
+                $attributes[$field] = null;
+            }
+        }
+
+        $student->update($attributes);
+
+        \App\Models\Activity::record($user->id, 'student.profile_updated', "Updated student profile {$student->name} ({$student->student_uid})");
+
+        return back()->with('success', 'প্রোফাইল সফলভাবে আপডেট হয়েছে।');
     }
 
     public function notices(Request $request): Response
@@ -265,6 +418,58 @@ class PortalController extends Controller
             return [
                 'student' => $this->portal->studentCard($student),
                 'admit_exams' => $this->portal->admitExams($student),
+            ];
+        });
+    }
+
+    public function studentIdCard(Request $request, QrSvg $qr, BarcodeSvg $barcode): Response
+    {
+        return $this->page($request, 'student-id-card', 'Portal/StudentIdCard', function ($student) use ($qr, $barcode) {
+            $settings = app(\App\Services\SiteSettings::class);
+            $web = app(\App\Services\WebsiteSettings::class);
+            $fullName = $web->schoolName();
+            $address = trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\n", "\r"], ', ', (string) $web->get('web_address'))));
+            $website = (string) ($web->get('web_website') ?: $web->get('web_url') ?: parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'school.edu.bd');
+            $website = preg_replace('#^https?://#i', '', $website) ?: 'school.edu.bd';
+            $tagline = trim((string) ($settings->get('id_card_tagline')
+                ?: $web->get('web_tagline')
+                ?: $web->get('web_motto')
+                ?: 'Student Identity Card'));
+
+            $student->loadMissing(['schoolClass', 'section', 'academicSession']);
+            $uid = (string) ($student->student_uid ?? '');
+            $classLabel = trim(collect([
+                $student->schoolClass?->name,
+                $student->section?->name,
+            ])->filter()->implode(' - '));
+
+            return [
+                'school' => [
+                    'full_name' => $fullName,
+                    'tagline' => $tagline !== '' ? $tagline : 'Student Identity Card',
+                    'logo' => $settings->url($settings->get('id_card_logo'))
+                        ?: $settings->url($settings->get('favicon'))
+                        ?: $settings->url($settings->get('header_logo')),
+                    'phone' => (string) $web->get('web_phone'),
+                    'email' => (string) $web->get('web_email'),
+                    'address' => $address,
+                    'website' => $website,
+                    'signature' => $settings->url($settings->get('id_card_signature'))
+                        ?: $settings->url($settings->get('marksheet_signature')),
+                ],
+                'card' => [
+                    'id' => $student->id,
+                    'name' => $student->name_bn ?: $student->name,
+                    'initial' => mb_substr((string) ($student->name_bn ?: $student->name ?: '?'), 0, 1),
+                    'photo_url' => $student->photo_url,
+                    'class_label' => $classLabel ?: 'Student',
+                    'father_name' => (string) ($student->father_name ?: '—'),
+                    'blood_group' => (string) ($student->blood_group ?: '—'),
+                    'father_phone' => (string) ($student->father_phone ?: $student->phone ?: '—'),
+                    'student_uid' => $uid ?: '—',
+                    'barcode' => $uid !== '' ? $barcode->svg($uid) : '',
+                    'qr' => $uid !== '' ? $qr->svg(url('/student/'.$student->id)) : '',
+                ],
             ];
         });
     }

@@ -39,6 +39,7 @@ export const portalNav = [
     { name: 'অ্যাক্টিভিটি', href: '/portal/activity', icon: Activity, key: 'activity' },
     { name: 'ডাউনলোডসমূহ', href: '/portal/downloads', icon: Download, key: 'downloads' },
     { name: 'রেজিস্ট্রেশন কার্ড', href: '/portal/id-card', icon: IdCard, key: 'id-card' },
+    { name: 'আইডি কার্ড', href: '/portal/student-id-card', icon: IdCard, key: 'student-id-card' },
     { name: 'অ্যাকাউন্টস', href: '/portal/accounts', icon: Wallet, key: 'accounts' },
     { name: 'ইনভেন্টরি বাকি', href: '/portal/inventory', icon: Package, key: 'inventory' },
 ];

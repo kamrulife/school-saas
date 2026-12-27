@@ -288,6 +288,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('portal')->prefix('portal')->group(function () {
         Route::get('/', [PortalController::class, 'dashboard'])->name('portal');
         Route::get('/profile', [PortalController::class, 'profile'])->name('portal.profile');
+        Route::post('/profile', [PortalController::class, 'updateProfile'])->name('portal.profile.update');
         Route::get('/app-qr', [MobileAuthController::class, 'studentPage'])->name('portal.app-qr');
         Route::post('/app-qr/generate', [MobileAuthController::class, 'issueStudent'])
             ->middleware('throttle:20,1')
@@ -314,6 +315,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/activity', [PortalController::class, 'activity'])->name('portal.activity');
         Route::get('/downloads', [PortalController::class, 'downloads'])->name('portal.downloads');
         Route::get('/id-card', [PortalController::class, 'idCard'])->name('portal.id-card');
+        Route::get('/student-id-card', [PortalController::class, 'studentIdCard'])->name('portal.student-id-card');
         Route::get('/live-chat', [LiveChatController::class, 'index'])->name('portal.live-chat');
         Route::get('/live-chat/state', [LiveChatController::class, 'state'])->name('portal.live-chat.state');
         Route::get('/live-chat/poll', [LiveChatController::class, 'poll'])->name('portal.live-chat.poll');
