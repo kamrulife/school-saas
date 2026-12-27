@@ -26,7 +26,7 @@ class PrintController extends Controller
         $students = $this->students($request);
         $settings = app(SiteSettings::class);
         $web = app(WebsiteSettings::class);
-        $fullName = $web->schoolName();
+        $fullName = $this->schoolName($settings, $web);
         $address = trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\n", "\r"], ', ', (string) $web->get('web_address'))));
         $website = (string) ($web->get('web_website') ?: $web->get('web_url') ?: parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'school.edu.bd');
         $website = preg_replace('#^https?://#i', '', $website) ?: 'school.edu.bd';
@@ -81,7 +81,7 @@ class PrintController extends Controller
                 'type' => $this->admitExamType($exam->name),
             ],
             'school' => [
-                'name' => $web->schoolName(),
+                'name' => $this->schoolName($settings, $web),
                 'address' => $address,
                 'phone' => $web->get('web_phone'),
                 'logo' => $settings->url($settings->get('admit_card_logo'))
@@ -115,7 +115,7 @@ class PrintController extends Controller
         $employees = Employee::query()->where('status', 'active')->orderBy('name')->limit(200)->get();
         $settings = app(SiteSettings::class);
         $web = app(WebsiteSettings::class);
-        $fullName = $web->schoolName();
+        $fullName = $this->schoolName($settings, $web);
         $address = trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\n", "\r"], ', ', (string) $web->get('web_address'))));
         $website = (string) ($web->get('web_website') ?: $web->get('web_url') ?: parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'school.edu.bd');
         $website = preg_replace('#^https?://#i', '', $website) ?: 'school.edu.bd';
@@ -293,7 +293,7 @@ class PrintController extends Controller
                 'ends_on' => $exam->ends_on?->toDateString(),
             ],
             'school' => [
-                'name' => $web->schoolName(),
+                'name' => $this->schoolName($settings, $web),
                 'address' => $address,
                 'phone' => (string) $web->get('web_phone'),
                 'logo' => $settings->url($settings->get('favicon'))
@@ -622,7 +622,7 @@ class PrintController extends Controller
         $manual = static fn (string $key): string => trim((string) $request->query($key, ''));
 
         return [
-            'full_name' => $web->schoolName(),
+            'full_name' => $this->schoolName($settings, $web),
             'address_line' => $addressLine,
             'email' => $email,
             'website' => $website,
@@ -747,6 +747,11 @@ class PrintController extends Controller
             'barcode' => $barcode->render(url('/id/'.$uid), 2, 40),
             'qr' => $qr->render($uid !== '' ? $uid : (string) $s->id, 180),
         ];
+    }
+
+    private function schoolName(SiteSettings $settings, WebsiteSettings $web): string
+    {
+        return trim((string) $settings->get('site_name')) ?: $web->schoolName();
     }
 
     private function admitExamType(string $name): ?string

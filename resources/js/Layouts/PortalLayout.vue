@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import AndroidPermissionButton from '@/Components/AndroidPermissionButton.vue';
 import {
     Bell,
     CalendarCheck,
@@ -266,6 +267,7 @@ onMounted(() => network.init());
                                 <LogOut class="size-4" /> Sign out
                             </button>
                         </Dropdown>
+                        <AndroidPermissionButton />
                     </div>
                 </div>
             </header>
