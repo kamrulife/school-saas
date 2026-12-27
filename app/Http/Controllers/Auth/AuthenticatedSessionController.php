@@ -53,7 +53,6 @@ class AuthenticatedSessionController extends Controller
         } else {
             $query->where(function ($q) use ($login) {
                 $q->where('username', $login)
-                    ->orWhere('phone', $login)
                     ->orWhereRaw('LOWER(email) = ?', [Str::lower($login)]);
             });
         }
