@@ -121,6 +121,7 @@ class FrontendController extends Controller
             $apkFile = $request->file('apk');
             $originalName = $apkFile->getClientOriginalName() ?: 'xeneex-school.apk';
             $storedName = 'app-'.time().'.apk';
+            Storage::disk('public')->makeDirectory('apps');
             $path = $apkFile->storeAs('apps', $storedName, 'public');
 
             $content['apk_path'] = $path;

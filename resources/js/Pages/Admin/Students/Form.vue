@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, LoaderCircle, Save } from 'lucide-vue-next';
 import FormField from '../../../Components/FormField.vue';
@@ -50,12 +50,53 @@ const form = useForm({
 
 const sections = computed(() => props.options.sections.filter((s) => s.school_class_id === Number(form.school_class_id)));
 
+const loadingRoll = ref(false);
+let rollRequestSeq = 0;
+
+async function fetchNextRoll() {
+    if (props.student) return;
+    if (!form.school_class_id) {
+        form.roll_no = '';
+        return;
+    }
+
+    const seq = ++rollRequestSeq;
+    loadingRoll.value = true;
+    try {
+        const params = new URLSearchParams({
+            class_id: String(form.school_class_id),
+        });
+        if (form.academic_session_id) params.set('session_id', String(form.academic_session_id));
+        if (form.section_id) params.set('section_id', String(form.section_id));
+        const res = await fetch(`/students/next-roll?${params.toString()}`, {
+            headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (seq === rollRequestSeq && data.next_roll !== null && data.next_roll !== undefined) {
+            form.roll_no = data.next_roll;
+        }
+    } catch {
+        // Ignore network errors; backend will auto-assign on submit if left blank.
+    } finally {
+        if (seq === rollRequestSeq) loadingRoll.value = false;
+    }
+}
+
 // A section belongs to one class: clear it if the class changes.
 watch(
     () => form.school_class_id,
     () => {
         if (form.section_id && !sections.value.some((s) => s.id === Number(form.section_id))) form.section_id = '';
     },
+);
+
+watch(
+    [() => form.academic_session_id, () => form.school_class_id, () => form.section_id],
+    () => {
+        fetchNextRoll();
+    },
+    { immediate: true },
 );
 
 function submit() {
@@ -89,7 +130,7 @@ const cls = (key) => ({ 'input-error': form.errors[key] });
         <!-- Personal -->
         <section class="card p-5 sm:p-6">
             <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">Personal information</h2>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
                 <ImageUpload id="photo" v-model="form.photo" v-model:removed="form.remove_photo" class="sm:col-span-2" label="Photo" square hint="PNG, JPG or WebP. Saved as a square WebP (about 200 KB max)." :current-url="student?.photo_url" :error="field('photo')" />
 
                 <FormField label="Full name *" for="name" :error="field('name')"><input id="name" v-model="form.name" type="text" maxlength="120" class="input" :class="cls('name')" /></FormField>
@@ -122,7 +163,7 @@ const cls = (key) => ({ 'input-error': form.errors[key] });
         <!-- Academic -->
         <section class="card p-5 sm:p-6">
             <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">Academic placement</h2>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
                 <FormField label="Session *" for="session" :error="field('academic_session_id')">
                     <select id="session" v-model="form.academic_session_id" class="input" :class="cls('academic_session_id')">
                         <option value="" disabled>Select session</option>
@@ -147,7 +188,12 @@ const cls = (key) => ({ 'input-error': form.errors[key] });
                 <FormField label="Group" for="group" :error="field('group_id')">
                     <select id="group" v-model="form.group_id" class="input"><option value="">None</option><option v-for="g in options.groups || []" :key="g.id" :value="g.id">{{ g.name }}</option></select>
                 </FormField>
-                <FormField label="Roll no." for="roll" :error="field('roll_no')"><input id="roll" v-model="form.roll_no" type="number" min="1" class="input" :class="cls('roll_no')" /></FormField>
+                <FormField label="Roll no." for="roll" :error="field('roll_no')" :hint="loadingRoll ? 'Fetching next roll…' : (!student ? 'Auto-filled from highest roll + 1 (editable).' : '')">
+                    <div class="relative">
+                        <input id="roll" v-model="form.roll_no" type="number" min="1" class="input" :class="cls('roll_no')" :placeholder="loadingRoll ? 'Loading…' : ''" />
+                        <span v-if="loadingRoll" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-slate-400">...</span>
+                    </div>
+                </FormField>
                 <FormField label="ZKTeco PIN" for="zk_user_id" :error="field('zk_user_id')" hint="Device user ID — same PIN as on the biometric machine.">
                     <input id="zk_user_id" v-model="form.zk_user_id" class="input" :class="cls('zk_user_id')" placeholder="e.g. 1001" />
                 </FormField>
@@ -162,7 +208,7 @@ const cls = (key) => ({ 'input-error': form.errors[key] });
         <!-- Parents -->
         <section class="card p-5 sm:p-6">
             <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">Parents &amp; guardian</h2>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
                 <ImageUpload
                     id="father_photo"
                     v-model="form.father_photo"
@@ -203,7 +249,7 @@ const cls = (key) => ({ 'input-error': form.errors[key] });
         <!-- Emergency -->
         <section class="card p-5 sm:p-6">
             <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">Emergency contact</h2>
-            <div class="grid gap-4 sm:grid-cols-3">
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <FormField label="Name" for="ename" :error="field('emergency_name')"><input id="ename" v-model="form.emergency_name" type="text" maxlength="120" class="input" /></FormField>
                 <FormField label="Relation" for="erel" :error="field('emergency_relation')"><input id="erel" v-model="form.emergency_relation" type="text" maxlength="50" class="input" /></FormField>
                 <FormField label="Phone *" for="ephone" :error="field('emergency_phone')"><input id="ephone" v-model="form.emergency_phone" type="tel" class="input" :class="cls('emergency_phone')" /></FormField>
@@ -213,7 +259,7 @@ const cls = (key) => ({ 'input-error': form.errors[key] });
         <!-- Previous school -->
         <section class="card p-5 sm:p-6">
             <h2 class="mb-4 font-semibold text-slate-900 dark:text-white">Previous school</h2>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
                 <FormField class="sm:col-span-2" label="School name" for="pschool" :error="field('previous_school')"><input id="pschool" v-model="form.previous_school" type="text" maxlength="160" class="input" /></FormField>
                 <FormField label="Last class" for="pclass" :error="field('previous_class')"><input id="pclass" v-model="form.previous_class" type="text" maxlength="50" class="input" /></FormField>
                 <FormField label="Year" for="pyear" :error="field('previous_year')"><input id="pyear" v-model="form.previous_year" type="text" maxlength="10" class="input" /></FormField>

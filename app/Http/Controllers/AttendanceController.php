@@ -324,6 +324,12 @@ class AttendanceController extends Controller
                 );
 
                 event(new AttendanceVoiceCallTriggered($sid, $student->id, $payload));
+                app(\App\Services\FcmV1Service::class)->sendAttendanceCall(
+                    $sid,
+                    $student->id,
+                    $payload['school_name'] ?: 'Xeneex School',
+                    ['date' => $data['date']]
+                );
             }
         }
 

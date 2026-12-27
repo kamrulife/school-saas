@@ -19,8 +19,10 @@ use App\Services\WebsiteSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -108,17 +110,46 @@ class StudentController extends Controller
         ]);
     }
 
+    public function nextRoll(Request $request): JsonResponse
+    {
+        $classId = $request->integer('class_id');
+        if ($classId <= 0) {
+            return response()->json(['next_roll' => null]);
+        }
+
+        $sessionId = $request->integer('session_id');
+        if ($sessionId <= 0) {
+            $sessionId = (int) (AcademicSession::where('is_current', true)->value('id') ?? 0);
+        }
+        $sectionId = $request->filled('section_id') ? $request->integer('section_id') : null;
+
+        return response()->json([
+            'next_roll' => $this->computeNextRoll($sessionId > 0 ? $sessionId : null, $classId, $sectionId),
+        ]);
+    }
+
     public function store(Request $request, ImageOptimizer $optimizer): RedirectResponse
     {
         $data = $request->validate($this->rules());
-        $this->guardRoll($data);
 
-        $student = Student::create([
-            ...collect($data)->only(Student::FIELDS)->all(),
-            'photo' => $request->hasFile('photo') ? $this->storePhoto($request, $optimizer, 'photo', 'student') : null,
-            'father_photo' => $request->hasFile('father_photo') ? $this->storePhoto($request, $optimizer, 'father_photo', 'father') : null,
-            'mother_photo' => $request->hasFile('mother_photo') ? $this->storePhoto($request, $optimizer, 'mother_photo', 'mother') : null,
-        ]);
+        $student = DB::transaction(function () use ($request, $optimizer, $data) {
+            if (empty($data['roll_no'])) {
+                $data['roll_no'] = $this->computeNextRoll(
+                    (int) $data['academic_session_id'],
+                    (int) $data['school_class_id'],
+                    !empty($data['section_id']) ? (int) $data['section_id'] : null
+                );
+            } else {
+                $this->guardRoll($data);
+            }
+
+            return Student::create([
+                ...collect($data)->only(Student::FIELDS)->all(),
+                'photo' => $request->hasFile('photo') ? $this->storePhoto($request, $optimizer, 'photo', 'student') : null,
+                'father_photo' => $request->hasFile('father_photo') ? $this->storePhoto($request, $optimizer, 'father_photo', 'father') : null,
+                'mother_photo' => $request->hasFile('mother_photo') ? $this->storePhoto($request, $optimizer, 'mother_photo', 'mother') : null,
+            ]);
+        });
 
         Activity::record($request->user()->id, 'student.created', "Added student {$student->name} ({$student->student_uid})");
 
@@ -337,6 +368,392 @@ class StudentController extends Controller
         return redirect()->route('students.index')->with('success', $students->count().' student'.($students->count() === 1 ? '' : 's').' deleted.');
     }
 
+    public function bulkAdmissionSample(): SymfonyResponse
+    {
+        $options = $this->options();
+        $sessionName = $options['sessions']->firstWhere('is_current', true)?->name
+            ?? $options['sessions']->first()?->name
+            ?? '2026';
+        $firstClass = $options['classes']->first();
+        $className = $firstClass?->name ?? 'Class 6';
+        $sectionName = $firstClass
+            ? ($options['sections']->firstWhere('school_class_id', $firstClass->id)?->name ?? 'A')
+            : 'A';
+        $shiftName = $options['shifts']->first()?->name ?? '';
+        $groupName = $options['groups']->first()?->name ?? '';
+
+        $headers = [
+            'name*', 'name_bn', 'gender*', 'date_of_birth*', 'blood_group', 'religion',
+            'birth_certificate_no', 'phone', 'email', 'present_address', 'permanent_address',
+            'father_name', 'father_phone', 'mother_name', 'mother_phone',
+            'guardian_name', 'guardian_relation', 'guardian_phone',
+            'emergency_name', 'emergency_relation', 'emergency_phone*',
+            'session_name*', 'class_name*', 'section_name', 'shift_name', 'group_name',
+            'roll_no', 'admitted_on', 'status',
+        ];
+
+        $rows = [
+            [
+                'Ariful Islam', 'আরিফুল ইসলাম', 'male', '2013-05-14', 'B+', 'Islam',
+                '20131234567890123', '01711000001', 'ariful.student@example.com', 'Mirpur 10, Dhaka', 'Mirpur 10, Dhaka',
+                'Kamrul Islam', '01711000002', 'Rokeya Begum', '01711000003',
+                'Kamrul Islam', 'Father', '01711000002',
+                'Kamrul Islam', 'Father', '01711000002',
+                $sessionName, $className, $sectionName, $shiftName, $groupName,
+                '1', date('Y-m-d'), 'active',
+            ],
+            [
+                'Nusrat Jahan', 'নুসরাত জাহান', 'female', '2013-08-22', 'O+', 'Islam',
+                '20139876543210987', '01811000001', 'nusrat.student@example.com', 'Dhanmondi, Dhaka', 'Dhanmondi, Dhaka',
+                'Mahmudul Hasan', '01811000002', 'Salma Akter', '01811000003',
+                'Mahmudul Hasan', 'Father', '01811000002',
+                'Mahmudul Hasan', 'Father', '01811000002',
+                $sessionName, $className, $sectionName, $shiftName, $groupName,
+                '2', date('Y-m-d'), 'active',
+            ],
+        ];
+
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, "\xEF\xBB\xBF");
+        fputcsv($stream, $headers);
+        foreach ($rows as $row) {
+            fputcsv($stream, $row);
+        }
+        rewind($stream);
+        $csv = stream_get_contents($stream);
+        fclose($stream);
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="student-bulk-admission-sample.csv"',
+        ]);
+    }
+
+    public function bulkAdmission(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
+        ]);
+
+        $path = $request->file('file')->getRealPath();
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            return response()->json([
+                'message' => 'Unable to read the uploaded CSV file.',
+                'errors' => [['line' => 1, 'column' => 'file', 'message' => 'Unable to read the uploaded CSV file.']],
+            ], 422);
+        }
+
+        $rawHeaders = fgetcsv($handle);
+        if ($rawHeaders === false || $rawHeaders === [null]) {
+            fclose($handle);
+            return response()->json([
+                'message' => 'CSV file is empty.',
+                'errors' => [['line' => 1, 'column' => 'file', 'message' => 'CSV file is empty or missing header row.']],
+            ], 422);
+        }
+
+        $rawHeaders[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $rawHeaders[0]);
+        $headers = array_map(fn ($h) => rtrim(strtolower(trim((string) $h)), " \t*"), $rawHeaders);
+
+        $errors = [];
+        $requiredHeaders = ['name', 'gender', 'date_of_birth', 'emergency_phone', 'session_name', 'class_name'];
+        foreach ($requiredHeaders as $reqHeader) {
+            if (!in_array($reqHeader, $headers, true)) {
+                $errors[] = [
+                    'line' => 1,
+                    'column' => $reqHeader,
+                    'message' => "Missing required column '{$reqHeader}'.",
+                ];
+            }
+        }
+
+        if (!empty($errors)) {
+            fclose($handle);
+            return response()->json([
+                'message' => 'CSV header validation failed. No students were imported.',
+                'errors' => $errors,
+            ], 422);
+        }
+
+        $sessions = AcademicSession::get(['id', 'name'])->keyBy(fn ($s) => strtolower(trim($s->name)));
+        $classes = SchoolClass::get(['id', 'name'])->keyBy(fn ($c) => strtolower(trim($c->name)));
+        $sectionsByClass = Section::get(['id', 'name', 'school_class_id'])
+            ->groupBy('school_class_id')
+            ->map(fn ($group) => $group->keyBy(fn ($s) => strtolower(trim($s->name))));
+        $shifts = Shift::get(['id', 'name'])->keyBy(fn ($s) => strtolower(trim($s->name)));
+        $groups = AcademicGroup::get(['id', 'name'])->keyBy(fn ($g) => strtolower(trim($g->name)));
+
+        $existingPhones = Student::withoutGlobalScopes()
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
+            ->pluck('phone')
+            ->map(fn ($p) => trim((string) $p))
+            ->flip()
+            ->all();
+
+        $existingEmails = array_flip(array_unique(array_merge(
+            Student::withoutGlobalScopes()->whereNotNull('email')->where('email', '!=', '')->pluck('email')->map(fn ($e) => strtolower(trim((string) $e)))->all(),
+            User::withoutGlobalScopes()->whereNotNull('email')->where('email', '!=', '')->pluck('email')->map(fn ($e) => strtolower(trim((string) $e)))->all()
+        )));
+
+        $seenPhones = [];
+        $seenEmails = [];
+        $seenRolls = [];
+        $preparedRows = [];
+        $lineNumber = 1;
+        $phoneRegex = '/^[0-9+\-\s]{6,20}$/';
+
+        while (($rawRow = fgetcsv($handle)) !== false) {
+            $lineNumber++;
+            if ($rawRow === [null] || count(array_filter($rawRow, fn ($v) => trim((string) $v) !== '')) === 0) {
+                continue;
+            }
+
+            $row = [];
+            foreach ($headers as $idx => $col) {
+                if ($col !== '') {
+                    $row[$col] = isset($rawRow[$idx]) ? trim((string) $rawRow[$idx]) : '';
+                }
+            }
+
+            $rowErrors = [];
+            $addError = function (string $col, string $msg) use (&$rowErrors, $lineNumber) {
+                $rowErrors[] = ['line' => $lineNumber, 'column' => $col, 'message' => $msg];
+            };
+
+            $name = $row['name'] ?? '';
+            if ($name === '') {
+                $addError('name', 'Name is required.');
+            } elseif (mb_strlen($name) > 120) {
+                $addError('name', 'Name must not exceed 120 characters.');
+            }
+
+            $genderRaw = strtolower($row['gender'] ?? '');
+            $genderMap = collect(Student::GENDERS)->mapWithKeys(fn ($g) => [strtolower($g) => $g]);
+            $gender = $genderMap->get($genderRaw);
+            if ($genderRaw === '') {
+                $addError('gender', 'Gender is required.');
+            } elseif (!$gender) {
+                $addError('gender', 'Invalid gender. Allowed: ' . implode(', ', Student::GENDERS) . '.');
+            }
+
+            $dobRaw = $row['date_of_birth'] ?? '';
+            $dob = null;
+            if ($dobRaw === '') {
+                $addError('date_of_birth', 'Date of birth is required.');
+            } else {
+                $ts = strtotime($dobRaw);
+                if ($ts === false || $ts >= strtotime('today')) {
+                    $addError('date_of_birth', 'Date of birth must be a valid date before today (e.g. YYYY-MM-DD).');
+                } else {
+                    $dob = date('Y-m-d', $ts);
+                }
+            }
+
+            $bloodGroup = $row['blood_group'] ?? '';
+            if ($bloodGroup !== '' && !in_array($bloodGroup, Student::BLOOD_GROUPS, true)) {
+                $addError('blood_group', 'Invalid blood group. Allowed: ' . implode(', ', Student::BLOOD_GROUPS) . '.');
+            }
+
+            $phone = $row['phone'] ?? '';
+            if ($phone !== '') {
+                if (!preg_match($phoneRegex, $phone)) {
+                    $addError('phone', 'Invalid phone format (6-20 digits, +, -, space).');
+                } elseif (isset($existingPhones[$phone])) {
+                    $addError('phone', "Phone '{$phone}' already exists in the system.");
+                } elseif (isset($seenPhones[$phone])) {
+                    $addError('phone', "Duplicate phone '{$phone}' found in CSV (also on line {$seenPhones[$phone]}).");
+                } else {
+                    $seenPhones[$phone] = $lineNumber;
+                }
+            }
+
+            $email = strtolower($row['email'] ?? '');
+            if ($email !== '') {
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 255) {
+                    $addError('email', 'Invalid email address.');
+                } elseif (isset($existingEmails[$email])) {
+                    $addError('email', "Email '{$email}' already exists in the system.");
+                } elseif (isset($seenEmails[$email])) {
+                    $addError('email', "Duplicate email '{$email}' found in CSV (also on line {$seenEmails[$email]}).");
+                } else {
+                    $seenEmails[$email] = $lineNumber;
+                }
+            }
+
+            $emergencyPhone = $row['emergency_phone'] ?? '';
+            if ($emergencyPhone === '') {
+                $addError('emergency_phone', 'Emergency phone is required.');
+            } elseif (!preg_match($phoneRegex, $emergencyPhone)) {
+                $addError('emergency_phone', 'Invalid emergency phone format.');
+            }
+
+            foreach (['father_phone', 'mother_phone', 'guardian_phone'] as $pCol) {
+                $pVal = $row[$pCol] ?? '';
+                if ($pVal !== '' && !preg_match($phoneRegex, $pVal)) {
+                    $addError($pCol, "Invalid {$pCol} format.");
+                }
+            }
+
+            $sessionName = strtolower($row['session_name'] ?? '');
+            $session = $sessionName !== '' ? $sessions->get($sessionName) : null;
+            if ($sessionName === '') {
+                $addError('session_name', 'Session name is required.');
+            } elseif (!$session) {
+                $addError('session_name', "Session '{$row['session_name']}' not found.");
+            }
+
+            $className = strtolower($row['class_name'] ?? '');
+            $schoolClass = $className !== '' ? $classes->get($className) : null;
+            if ($className === '') {
+                $addError('class_name', 'Class name is required.');
+            } elseif (!$schoolClass) {
+                $addError('class_name', "Class '{$row['class_name']}' not found.");
+            }
+
+            $sectionName = strtolower($row['section_name'] ?? '');
+            $section = null;
+            if ($sectionName !== '') {
+                if ($schoolClass) {
+                    $section = $sectionsByClass->get($schoolClass->id)?->get($sectionName);
+                    if (!$section) {
+                        $addError('section_name', "Section '{$row['section_name']}' not found for class '{$row['class_name']}'.");
+                    }
+                }
+            }
+
+            $shiftName = strtolower($row['shift_name'] ?? '');
+            $shift = null;
+            if ($shiftName !== '') {
+                $shift = $shifts->get($shiftName);
+                if (!$shift) {
+                    $addError('shift_name', "Shift '{$row['shift_name']}' not found.");
+                }
+            }
+
+            $groupName = strtolower($row['group_name'] ?? '');
+            $group = null;
+            if ($groupName !== '') {
+                $group = $groups->get($groupName);
+                if (!$group) {
+                    $addError('group_name', "Group '{$row['group_name']}' not found.");
+                }
+            }
+
+            $rollRaw = $row['roll_no'] ?? '';
+            $rollNo = null;
+            if ($rollRaw !== '') {
+                if (!ctype_digit($rollRaw) || (int) $rollRaw < 1 || (int) $rollRaw > 99999) {
+                    $addError('roll_no', 'Roll number must be an integer between 1 and 99999.');
+                } else {
+                    $rollNo = (int) $rollRaw;
+                    if ($session && $schoolClass) {
+                        $rollKey = "{$session->id}|{$schoolClass->id}|" . ($section?->id ?? 'null') . "|{$rollNo}";
+                        if (isset($seenRolls[$rollKey])) {
+                            $addError('roll_no', "Duplicate roll number '{$rollNo}' in CSV (also on line {$seenRolls[$rollKey]}).");
+                        } else {
+                            $rollExists = Student::query()
+                                ->where('academic_session_id', $session->id)
+                                ->where('school_class_id', $schoolClass->id)
+                                ->where('section_id', $section?->id)
+                                ->where('roll_no', $rollNo)
+                                ->exists();
+                            if ($rollExists) {
+                                $addError('roll_no', "Roll number '{$rollNo}' is already used in that class and section.");
+                            } else {
+                                $seenRolls[$rollKey] = $lineNumber;
+                            }
+                        }
+                    }
+                }
+            }
+
+            $admittedOnRaw = $row['admitted_on'] ?? '';
+            $admittedOn = null;
+            if ($admittedOnRaw !== '') {
+                $ts = strtotime($admittedOnRaw);
+                if ($ts === false) {
+                    $addError('admitted_on', 'Invalid admitted_on date.');
+                } else {
+                    $admittedOn = date('Y-m-d', $ts);
+                }
+            }
+
+            $statusRaw = strtolower($row['status'] ?? '');
+            $statusMap = collect(Student::STATUSES)->mapWithKeys(fn ($s) => [strtolower($s) => $s]);
+            $status = $statusRaw === '' ? 'active' : $statusMap->get($statusRaw);
+            if (!$status) {
+                $addError('status', 'Invalid status. Allowed: ' . implode(', ', Student::STATUSES) . '.');
+            }
+
+            if (!empty($rowErrors)) {
+                array_push($errors, ...$rowErrors);
+                continue;
+            }
+
+            $preparedRows[] = [
+                'name' => $name,
+                'name_bn' => ($row['name_bn'] ?? '') !== '' ? $row['name_bn'] : null,
+                'gender' => $gender,
+                'date_of_birth' => $dob,
+                'blood_group' => $bloodGroup !== '' ? $bloodGroup : null,
+                'religion' => ($row['religion'] ?? '') !== '' ? $row['religion'] : null,
+                'birth_certificate_no' => ($row['birth_certificate_no'] ?? '') !== '' ? $row['birth_certificate_no'] : null,
+                'phone' => $phone !== '' ? $phone : null,
+                'email' => $email !== '' ? $email : null,
+                'present_address' => ($row['present_address'] ?? '') !== '' ? $row['present_address'] : null,
+                'permanent_address' => ($row['permanent_address'] ?? '') !== '' ? $row['permanent_address'] : null,
+                'father_name' => ($row['father_name'] ?? '') !== '' ? $row['father_name'] : null,
+                'father_phone' => ($row['father_phone'] ?? '') !== '' ? $row['father_phone'] : null,
+                'mother_name' => ($row['mother_name'] ?? '') !== '' ? $row['mother_name'] : null,
+                'mother_phone' => ($row['mother_phone'] ?? '') !== '' ? $row['mother_phone'] : null,
+                'guardian_name' => ($row['guardian_name'] ?? '') !== '' ? $row['guardian_name'] : null,
+                'guardian_relation' => ($row['guardian_relation'] ?? '') !== '' ? $row['guardian_relation'] : null,
+                'guardian_phone' => ($row['guardian_phone'] ?? '') !== '' ? $row['guardian_phone'] : null,
+                'emergency_name' => ($row['emergency_name'] ?? '') !== '' ? $row['emergency_name'] : null,
+                'emergency_relation' => ($row['emergency_relation'] ?? '') !== '' ? $row['emergency_relation'] : null,
+                'emergency_phone' => $emergencyPhone,
+                'academic_session_id' => $session->id,
+                'school_class_id' => $schoolClass->id,
+                'section_id' => $section?->id,
+                'shift_id' => $shift?->id,
+                'group_id' => $group?->id,
+                'roll_no' => $rollNo,
+                'admitted_on' => $admittedOn ?? date('Y-m-d'),
+                'status' => $status,
+            ];
+        }
+
+        fclose($handle);
+
+        if (empty($preparedRows) && empty($errors)) {
+            return response()->json([
+                'message' => 'CSV file has no data rows.',
+                'errors' => [['line' => 1, 'column' => 'file', 'message' => 'CSV file has no data rows.']],
+            ], 422);
+        }
+
+        if (!empty($errors)) {
+            return response()->json([
+                'message' => 'Validation failed. No students were imported.',
+                'errors' => $errors,
+            ], 422);
+        }
+
+        DB::transaction(function () use ($preparedRows, $request) {
+            foreach ($preparedRows as $payload) {
+                Student::create($payload);
+            }
+            Activity::record($request->user()->id, 'student.bulk_imported', 'Bulk imported ' . count($preparedRows) . ' students');
+        });
+
+        return response()->json([
+            'message' => count($preparedRows) . ' students imported successfully.',
+            'imported' => count($preparedRows),
+        ]);
+    }
+
     /** Create a student or parent portal login linked to this record. */
     public function createPortal(Request $request, Student $student): RedirectResponse
     {
@@ -430,6 +847,18 @@ class StudentController extends Controller
             'zk_user_id' => ['nullable', 'string', 'max:40', Rule::unique('students', 'zk_user_id')->ignore(request()->route('student'))],
             'status' => ['required', Rule::in(Student::STATUSES)],
         ];
+    }
+
+    private function computeNextRoll(?int $sessionId, int $classId, ?int $sectionId): int
+    {
+        $max = (int) (Student::query()
+            ->when($sessionId, fn ($q) => $q->where('academic_session_id', $sessionId))
+            ->where('school_class_id', $classId)
+            ->where('section_id', $sectionId)
+            ->selectRaw('MAX(CAST(roll_no AS UNSIGNED)) as max_roll')
+            ->value('max_roll') ?? 0);
+
+        return $max + 1;
     }
 
     /** A roll number is unique within a session + class + section. */

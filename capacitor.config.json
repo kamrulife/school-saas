@@ -1,15 +1,16 @@
 {
-  "appId": "com.surokkhait.nexus.staff",
-  "appName": "PPLSC Staff",
+  "appId": "com.xeneex.school",
+  "appName": "My School",
   "webDir": "public",
   "server": {
-    "url": "http://10.0.2.2",
+    "url": "https://school.xeneex.com/login",
     "cleartext": true,
     "allowNavigation": ["*"]
   },
   "android": {
+    "path": "android",
     "allowMixedContent": true,
-    "backgroundColor": "#062816"
+    "backgroundColor": "#0c4a5e"
   },
   "plugins": {
     "SplashScreen": {

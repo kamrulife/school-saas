@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import PlatformLayout from '../../Layouts/PlatformLayout.vue';
 
@@ -54,8 +55,36 @@ function pickHero(event) {
     form.hero = event.target.files?.[0] || null;
     form.remove_hero = false;
 }
+const MAX_APK_BYTES = 200 * 1024 * 1024;
+const uploadErrorModal = ref({ open: false, title: '', message: '' });
+
+function showUploadError(title, message) {
+    uploadErrorModal.value = { open: true, title, message };
+}
+
 function pickApk(event) {
-    form.apk = event.target.files?.[0] || null;
+    const file = event.target.files?.[0] || null;
+    if (!file) {
+        form.apk = null;
+        return;
+    }
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    if (ext !== 'apk') {
+        event.target.value = '';
+        form.apk = null;
+        showUploadError('ভুল ফাইল ফরম্যাট', 'শুধুমাত্র .apk ফাইল আপলোড করা যাবে।');
+        return;
+    }
+    if (file.size > MAX_APK_BYTES) {
+        event.target.value = '';
+        form.apk = null;
+        showUploadError(
+            'ফাইলের সাইজ ২০০ MB-এর বেশি',
+            `আপনার নির্বাচিত ফাইলটির সাইজ ${formatBytes(file.size)}, যা সর্বোচ্চ ২০০ MB সীমার চেয়ে বেশি।`,
+        );
+        return;
+    }
+    form.apk = file;
     form.remove_apk = false;
 }
 function formatBytes(bytes) {
@@ -66,7 +95,21 @@ function formatBytes(bytes) {
     return `${(num / (1024 ** i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
 }
 function save() {
-    form.post('/platform/frontend', { forceFormData: true });
+    form.post('/platform/frontend', {
+        forceFormData: true,
+        onSuccess: () => {
+            form.content = { ...props.content };
+            form.apk = null;
+            form.remove_apk = false;
+        },
+        onError: (errors) => {
+            const msg = errors.apk
+                || (errors.content ? 'সার্ভারের PHP upload_max_filesize / post_max_size সীমা (২০০ MB) অতিক্রম করেছে অথবা ফর্ম ডেটা পাওয়া যায়নি।' : null)
+                || Object.values(errors)[0]
+                || 'সেভ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।';
+            showUploadError('আপলোড / সেভ ব্যর্থ হয়েছে', msg);
+        },
+    });
 }
 </script>
 
@@ -174,7 +217,13 @@ function save() {
                             </div>
                             <p v-else class="mb-2 text-xs text-slate-500">কোনো APK ফাইল আপলোড করা নেই।</p>
                             <input type="file" accept=".apk,application/vnd.android.package-archive" class="text-sm" @change="pickApk">
-                            <p class="mt-1 text-xs text-slate-500">শুধুমাত্র .apk ফাইল (সর্বোচ্চ ২০০ MB)। সার্ভারের PHP <code>upload_max_filesize</code> ও <code>post_max_size</code> সীমা পর্যাপ্ত রাখুন।</p>
+                            <div v-if="form.progress" class="mt-2">
+                                <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                    <div class="h-full bg-violet-600 transition-all" :style="{ width: `${form.progress.percentage}%` }"></div>
+                                </div>
+                                <p class="mt-1 text-[11px] text-slate-500">আপলোড হচ্ছে: {{ form.progress.percentage }}%</p>
+                            </div>
+                            <p class="mt-1 text-xs text-slate-500">শুধুমাত্র .apk ফাইল (সর্বোচ্চ ২০০ MB)।</p>
                             <label v-if="form.content.apk_path" class="mt-2 flex items-center gap-2 text-xs text-rose-600">
                                 <input v-model="form.remove_apk" type="checkbox"> বর্তমান APK ফাইলটি সরিয়ে দিন
                             </label>
@@ -370,4 +419,19 @@ function save() {
 
         <button type="submit" class="rounded-lg bg-violet-700 px-5 py-2.5 font-bold text-white" :disabled="form.processing">সেভ করুন</button>
     </form>
+    <div v-if="uploadErrorModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900">
+            <h3 class="text-lg font-bold text-rose-600">{{ uploadErrorModal.title }}</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ uploadErrorModal.message }}</p>
+            <div class="mt-5 flex justify-end">
+                <button
+                    type="button"
+                    class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                    @click="uploadErrorModal.open = false"
+                >
+                    ঠিক আছে
+                </button>
+            </div>
+        </div>
+    </div>
 </template>

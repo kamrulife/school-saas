@@ -1,14 +1,14 @@
 {
-  "appId": "com.surokkhait.nexus.student",
-  "appName": "PPLSC Student",
+  "appId": "com.xeneex.school",
+  "appName": "My School",
   "webDir": "public",
   "server": {
-    "url": "http://10.0.2.2/student-app",
+    "url": "https://school.xeneex.com/login",
     "cleartext": true,
     "allowNavigation": ["*"]
   },
   "android": {
-    "path": "android-student",
+    "path": "android",
     "allowMixedContent": true,
     "backgroundColor": "#0c4a5e"
   },

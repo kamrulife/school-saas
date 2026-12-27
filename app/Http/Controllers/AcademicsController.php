@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\AcademicGroup;
 use App\Models\AcademicSession;
 use App\Models\Activity;
+use App\Models\Branch;
 use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Shift;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Services\BranchContext;
+use App\Services\SchoolContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -67,10 +71,24 @@ class AcademicsController extends Controller
     public function store(Request $request, string $type): RedirectResponse
     {
         $config = $this->config($type);
+        $this->verifyTenantContext($request);
         $data = $request->validate($this->rules($type));
+        [$schoolId, $branchId] = $this->tenantIds();
+        $data['school_id'] = $schoolId;
+        $data['branch_id'] = $branchId;
 
-        /** @var Model $record */
-        $record = $config['model']::create($data);
+        try {
+            /** @var Model $record */
+            $record = $config['model']::create($data);
+        } catch (QueryException $e) {
+            if ($this->isDuplicateKeyException($e)) {
+                throw ValidationException::withMessages([
+                    'name' => ["This {$config['label']} already exists for the active branch."],
+                ]);
+            }
+            throw $e;
+        }
+
         $this->afterSave($type, $record);
 
         Activity::record($request->user()->id, "academics.{$type}.created", "Added {$config['label']}: {$this->title($record)}");
@@ -81,10 +99,24 @@ class AcademicsController extends Controller
     public function update(Request $request, string $type, int $id): RedirectResponse
     {
         $config = $this->config($type);
-        $record = $config['model']::findOrFail($id);
+        $this->verifyTenantContext($request);
+        $record = $this->scopedQuery($config['model'])->findOrFail($id);
         $data = $request->validate($this->rules($type, $record));
+        [$schoolId, $branchId] = $this->tenantIds();
+        $data['school_id'] = $schoolId;
+        $data['branch_id'] = $branchId;
 
-        $record->update($data);
+        try {
+            $record->update($data);
+        } catch (QueryException $e) {
+            if ($this->isDuplicateKeyException($e)) {
+                throw ValidationException::withMessages([
+                    'name' => ["This {$config['label']} already exists for the active branch."],
+                ]);
+            }
+            throw $e;
+        }
+
         $this->afterSave($type, $record);
 
         Activity::record($request->user()->id, "academics.{$type}.updated", "Updated {$config['label']}: {$this->title($record)}");
@@ -92,10 +124,15 @@ class AcademicsController extends Controller
         return back()->with('success', "{$config['label']} updated.");
     }
 
+    private function isDuplicateKeyException(QueryException $e): bool
+    {
+        return ($e->errorInfo[1] ?? null) === 1062 || $e->getCode() === '23000';
+    }
+
     public function destroy(Request $request, string $type, int $id): RedirectResponse
     {
         $config = $this->config($type);
-        $record = $config['model']::findOrFail($id);
+        $record = $this->scopedQuery($config['model'])->findOrFail($id);
         $title = $this->title($record);
 
         try {
@@ -120,45 +157,85 @@ class AcademicsController extends Controller
         return (string) $record->name;
     }
 
-    /** Only one session may be the current one. */
+    /** Only one session may be the current one per school & branch. */
     private function afterSave(string $type, Model $record): void
     {
         if ($type === 'session' && $record->is_current) {
-            AcademicSession::where('id', '!=', $record->id)->update(['is_current' => false]);
+            AcademicSession::where('school_id', $record->school_id)
+                ->where('branch_id', $record->branch_id)
+                ->where('id', '!=', $record->id)
+                ->update(['is_current' => false]);
         }
+    }
+
+    private function tenantIds(): array
+    {
+        $schoolId = app(SchoolContext::class)->id();
+        $branchId = app(BranchContext::class)->id() ?: Branch::defaultId();
+
+        return [$schoolId, $branchId];
+    }
+
+    private function verifyTenantContext(Request $request): void
+    {
+        [$schoolId, $branchId] = $this->tenantIds();
+
+        if ($request->filled('school_id') && (int) $request->input('school_id') !== (int) $schoolId) {
+            abort(403, 'School context mismatch.');
+        }
+
+        if ($request->filled('branch_id') && (int) $request->input('branch_id') !== (int) $branchId) {
+            abort(403, 'Branch context mismatch.');
+        }
+    }
+
+    private function scopedQuery(string $modelClass)
+    {
+        [$schoolId, $branchId] = $this->tenantIds();
+
+        return $modelClass::query()
+            ->when($schoolId !== null, fn ($q) => $q->where('school_id', $schoolId))
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId));
     }
 
     private function rules(string $type, ?Model $record = null): array
     {
         $id = $record?->id;
+        [$schoolId, $branchId] = $this->tenantIds();
+
+        $scope = fn ($rule) => $rule->where(fn ($q) => $q
+            ->where('school_id', $schoolId)
+            ->where('branch_id', $branchId));
+
+        $classExists = $scope(Rule::exists('school_classes', 'id'));
 
         return match ($type) {
             'session' => [
-                'name' => ['required', 'string', 'max:50', Rule::unique('academic_sessions', 'name')->ignore($id)],
+                'name' => ['required', 'string', 'max:50', $scope(Rule::unique('academic_sessions', 'name'))->ignore($id)],
                 'starts_on' => ['nullable', 'date'],
                 'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
                 'is_current' => ['boolean'],
             ],
             'class' => [
-                'name' => ['required', 'string', 'max:50', Rule::unique('school_classes', 'name')->ignore($id)],
+                'name' => ['required', 'string', 'max:50', $scope(Rule::unique('school_classes', 'name'))->ignore($id)],
                 'position' => ['required', 'integer', 'min:0', 'max:999'],
             ],
             'section' => [
-                'school_class_id' => ['required', 'exists:school_classes,id'],
-                'name' => ['required', 'string', 'max:50', Rule::unique('sections', 'name')
+                'school_class_id' => ['required', $classExists],
+                'name' => ['required', 'string', 'max:50', $scope(Rule::unique('sections', 'name'))
                     ->where('school_class_id', request('school_class_id'))->ignore($id)],
             ],
             'shift' => [
-                'name' => ['required', 'string', 'max:50', Rule::unique('shifts', 'name')->ignore($id)],
+                'name' => ['required', 'string', 'max:50', $scope(Rule::unique('shifts', 'name'))->ignore($id)],
             ],
             'subject' => [
-                'name' => ['required', 'string', 'max:80', Rule::unique('subjects', 'name')
+                'name' => ['required', 'string', 'max:80', $scope(Rule::unique('subjects', 'name'))
                     ->where('school_class_id', request('school_class_id'))->ignore($id)],
                 'code' => ['nullable', 'string', 'max:20'],
-                'school_class_id' => ['nullable', 'exists:school_classes,id'],
+                'school_class_id' => ['nullable', $classExists],
             ],
             'group' => [
-                'name' => ['required', 'string', 'max:80', Rule::unique('academic_groups', 'name')->ignore($id)],
+                'name' => ['required', 'string', 'max:80', $scope(Rule::unique('academic_groups', 'name'))->ignore($id)],
                 'position' => ['required', 'integer', 'min:0', 'max:999'],
             ],
         };

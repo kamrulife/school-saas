@@ -298,6 +298,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/routine', [PortalController::class, 'routine'])->name('portal.routine');
         Route::get('/attendance', [PortalController::class, 'attendance'])->name('portal.attendance');
         Route::get('/attendance-call/pending', [PortalController::class, 'pendingAttendanceCall'])->name('portal.attendance-call.pending');
+        Route::post('/fcm/register', [\App\Http\Controllers\FcmTokenController::class, 'register'])->name('portal.fcm.register');
+        Route::post('/fcm/revoke', [\App\Http\Controllers\FcmTokenController::class, 'revoke'])->name('portal.fcm.revoke');
+        Route::post('/fcm/call-action', [\App\Http\Controllers\FcmTokenController::class, 'logCallAction'])->name('portal.fcm.call-action');
         Route::get('/live-class', [PortalController::class, 'liveClass'])->name('portal.live');
         Route::get('/daily-attendance', [PortalController::class, 'dailyAttendance'])->name('portal.daily-attendance');
         Route::get('/results', [PortalController::class, 'results'])->name('portal.results');
@@ -408,7 +411,10 @@ Route::middleware('auth')->group(function () {
         Route::delete('/academics/{type}/{id}', [AcademicsController::class, 'destroy'])->whereNumber('id')->name('academics.destroy');
 
         Route::get('/students/create', [StudentController::class, 'create'])->name('students.create');
+        Route::get('/students/next-roll', [StudentController::class, 'nextRoll'])->name('students.next-roll');
         Route::post('/students', [StudentController::class, 'store'])->name('students.store');
+        Route::get('/students/bulk-admission/sample', [StudentController::class, 'bulkAdmissionSample'])->name('students.bulk-admission.sample');
+        Route::post('/students/bulk-admission', [StudentController::class, 'bulkAdmission'])->name('students.bulk-admission');
         Route::get('/students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');
         Route::put('/students/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('students.update');
         Route::delete('/students/{student}', [StudentController::class, 'destroy'])->whereNumber('student')->name('students.destroy');

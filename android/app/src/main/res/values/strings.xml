@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">My School</string>
+    <string name="title_activity_main">My School</string>
+    <string name="package_name">com.xeneex.school</string>
+    <string name="custom_url_scheme">com.xeneex.school</string>
+</resources>

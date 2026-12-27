@@ -12,7 +12,7 @@ class Section extends Model
 {
     use BelongsToBranch, BelongsToSchool;
 
-    protected $fillable = ['school_class_id', 'name'];
+    protected $fillable = ['school_id', 'branch_id', 'school_class_id', 'name'];
 
     public function schoolClass(): BelongsTo
     {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\Student;
 use App\Support\Lookups;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,19 +63,25 @@ class IdRollController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($students, $data) {
-            if ($data['kind'] === 'roll') {
-                $n = (int) $data['start'];
-                foreach ($students as $student) {
-                    $student->update(['roll_no' => $n]);
-                    $n++;
+        try {
+            DB::transaction(function () use ($students, $data) {
+                if ($data['kind'] === 'roll') {
+                    $n = (int) $data['start'];
+                    foreach ($students as $student) {
+                        $student->update(['roll_no' => $n]);
+                        $n++;
+                    }
+
+                    return;
                 }
 
-                return;
-            }
-
-            $this->assignUniqueUids($students, (int) $data['start']);
-        });
+                $this->assignUniqueUids($students, (int) $data['start']);
+            });
+        } catch (UniqueConstraintViolationException) {
+            return back()->withErrors([
+                'start' => 'A student ID or roll conflict occurred. Please try again.',
+            ]);
+        }
 
         $label = $data['kind'] === 'roll' ? 'roll' : 'student ID';
         Activity::record(
@@ -106,7 +113,9 @@ class IdRollController extends Controller
         $year = date('y');
         $batchIds = $students->pluck('id')->all();
 
-        $taken = Student::query()
+        // students_student_uid_unique is a global unique index across all schools/branches
+        // (including soft-deleted rows), so check the raw table without global scopes.
+        $taken = DB::table('students')
             ->whereNotIn('id', $batchIds)
             ->whereNotNull('student_uid')
             ->where('student_uid', '!=', '')

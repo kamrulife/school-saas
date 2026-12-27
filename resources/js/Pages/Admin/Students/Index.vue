@@ -2,8 +2,11 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
+    AlertCircle,
+    CheckCircle2,
     Columns3,
     Copy,
+    Download,
     Eye,
     FileSpreadsheet,
     FileText,
@@ -13,6 +16,8 @@ import {
     Printer,
     Search,
     Trash2,
+    Upload,
+    X,
 } from 'lucide-vue-next';
 import DefaultAvatar from '../../../Components/DefaultAvatar.vue';
 import EmptyState from '../../../Components/EmptyState.vue';
@@ -38,6 +43,76 @@ const menuFor = ref(null);
 const showCols = ref(false);
 const sortKey = ref('roll_no');
 const sortDir = ref('asc');
+
+const bulkModalOpen = ref(false);
+const bulkFile = ref(null);
+const bulkUploading = ref(false);
+const bulkErrors = ref([]);
+const bulkMessage = ref('');
+const bulkSuccess = ref('');
+
+function openBulkModal() {
+    bulkModalOpen.value = true;
+    bulkFile.value = null;
+    bulkErrors.value = [];
+    bulkMessage.value = '';
+    bulkSuccess.value = '';
+}
+
+function closeBulkModal() {
+    if (bulkUploading.value) return;
+    bulkModalOpen.value = false;
+}
+
+function onBulkFileChange(e) {
+    const file = e.target.files?.[0] ?? null;
+    bulkFile.value = file;
+    bulkErrors.value = [];
+    bulkMessage.value = '';
+    bulkSuccess.value = '';
+}
+
+async function submitBulkAdmission() {
+    if (!bulkFile.value || bulkUploading.value) return;
+    bulkUploading.value = true;
+    bulkErrors.value = [];
+    bulkMessage.value = '';
+    bulkSuccess.value = '';
+
+    try {
+        const formData = new FormData();
+        formData.append('file', bulkFile.value);
+        const xsrfCookie = document.cookie
+            .split('; ')
+            .find((row) => row.startsWith('XSRF-TOKEN='))
+            ?.split('=')[1];
+        const xsrfToken = xsrfCookie ? decodeURIComponent(xsrfCookie) : '';
+        const metaCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        const res = await fetch('/students/bulk-admission', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                ...(xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : { 'X-CSRF-TOKEN': metaCsrf }),
+            },
+            body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            bulkMessage.value = data.message || 'CSV validation failed.';
+            bulkErrors.value = Array.isArray(data.errors) ? data.errors : [];
+            return;
+        }
+        bulkSuccess.value = data.message || 'Students imported successfully.';
+        bulkFile.value = null;
+        router.reload({ only: ['students', 'pagination'] });
+    } catch {
+        bulkMessage.value = 'Network error while uploading CSV.';
+    } finally {
+        bulkUploading.value = false;
+    }
+}
 
 const columns = ref([
     { key: 'photo', label: 'Photo', visible: true },
@@ -180,15 +255,20 @@ function printTable() {
 
     <PageHeader title="Student List" :subtitle="`${pagination.total} student${pagination.total === 1 ? '' : 's'}${hasFilters ? ' · filtered' : ''}`">
         <template #actions>
-            <Link v-if="canManage" href="/students/create" class="btn btn-primary"><Plus class="size-[18px]" /> Add student</Link>
-            <button v-if="canManage" type="button" class="btn btn-secondary" :disabled="!selected.length" @click="bulkDelete">
-                <Trash2 class="size-4" /> Bulk Delete
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <Link v-if="canManage" href="/students/create" class="btn btn-primary"><Plus class="size-[18px]" /> Add student</Link>
+                <button v-if="canManage" type="button" class="btn btn-secondary" @click="openBulkModal">
+                    <Upload class="size-4" /> Bulk Admission
+                </button>
+                <button v-if="canManage" type="button" class="btn btn-secondary" :disabled="!selected.length" @click="bulkDelete">
+                    <Trash2 class="size-4" /> Bulk Delete
+                </button>
+            </div>
         </template>
     </PageHeader>
 
-    <div class="mb-3 grid gap-3 rounded-md border border-[#d7e3db] bg-[#f4faf6] p-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-white/10 dark:bg-white/5">
-        <div class="relative sm:col-span-2 lg:col-span-1">
+    <div class="mb-3 grid grid-cols-2 gap-2.5 rounded-md border border-[#d7e3db] bg-[#f4faf6] p-3 lg:grid-cols-5 lg:gap-3 dark:border-white/10 dark:bg-white/5">
+        <div class="relative col-span-2 lg:col-span-1">
             <Search class="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-slate-400" />
             <input v-model="q" type="search" placeholder="Name, ID, roll, phone…" class="input pl-10" aria-label="Search students" />
         </div>
@@ -308,6 +388,86 @@ function printTable() {
             </div>
         </footer>
     </section>
+
+    <div
+        v-if="bulkModalOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        @click.self="closeBulkModal"
+    >
+        <div class="w-full max-w-2xl rounded-xl border border-[#d7e3db] bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
+            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-white/10">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Bulk Student Admission</h2>
+                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Upload a UTF-8 CSV file. All rows are validated before saving—no partial imports occur if any row has errors.
+                    </p>
+                </div>
+                <button type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10" @click="closeBulkModal">
+                    <X class="size-5" />
+                </button>
+            </div>
+
+            <div class="space-y-4 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#d7e3db] bg-[#f4faf6] p-3.5 dark:border-white/10 dark:bg-white/5">
+                    <div class="text-xs text-slate-600 dark:text-slate-300">
+                        <p class="font-medium text-slate-800 dark:text-slate-100">Need the CSV template?</p>
+                        <p class="mt-0.5">Includes all admission headers &amp; sample rows with UTF-8 BOM for Excel/Bangla. Columns marked with <span class="font-semibold text-rose-600 dark:text-rose-400">*</span> are required (<code class="font-mono">name*</code>, <code class="font-mono">gender*</code>, <code class="font-mono">date_of_birth*</code>, <code class="font-mono">emergency_phone*</code>, <code class="font-mono">session_name*</code>, <code class="font-mono">class_name*</code>).</p>
+                    </div>
+                    <a href="/students/bulk-admission/sample" class="btn btn-secondary shrink-0 text-xs">
+                        <Download class="size-4" /> Download Sample CSV
+                    </a>
+                </div>
+
+                <div>
+                    <label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">Upload CSV File</label>
+                    <input
+                        type="file"
+                        accept=".csv,text/csv"
+                        class="input w-full py-2 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-emerald-700 hover:file:bg-emerald-100 dark:file:bg-emerald-500/15 dark:file:text-emerald-300"
+                        @change="onBulkFileChange"
+                    />
+                </div>
+
+                <div v-if="bulkSuccess" class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    <CheckCircle2 class="size-4 shrink-0" />
+                    <span>{{ bulkSuccess }}</span>
+                </div>
+
+                <div v-if="bulkMessage" class="space-y-2">
+                    <div class="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                        <AlertCircle class="size-4 shrink-0" />
+                        <span>{{ bulkMessage }}</span>
+                    </div>
+
+                    <div v-if="bulkErrors.length" class="max-h-60 overflow-auto rounded-lg border border-rose-200 dark:border-rose-500/30">
+                        <table class="w-full text-left text-xs">
+                            <thead class="sticky top-0 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+                                <tr>
+                                    <th class="px-3 py-2 font-semibold">Line</th>
+                                    <th class="px-3 py-2 font-semibold">Column</th>
+                                    <th class="px-3 py-2 font-semibold">Error</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-rose-100 bg-white dark:divide-rose-500/10 dark:bg-slate-900">
+                                <tr v-for="(err, idx) in bulkErrors" :key="idx">
+                                    <td class="whitespace-nowrap px-3 py-2 font-mono font-medium text-rose-700 dark:text-rose-300">Line {{ err.line }}</td>
+                                    <td class="whitespace-nowrap px-3 py-2 font-mono text-slate-700 dark:text-slate-300">{{ err.column }}</td>
+                                    <td class="px-3 py-2 text-slate-700 dark:text-slate-300">{{ err.message }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-white/10">
+                <button type="button" class="btn btn-secondary" :disabled="bulkUploading" @click="closeBulkModal">Close</button>
+                <button type="button" class="btn btn-primary" :disabled="!bulkFile || bulkUploading" @click="submitBulkAdmission">
+                    <Upload class="size-4" /> {{ bulkUploading ? 'Importing…' : 'Upload & Import' }}
+                </button>
+            </div>
+        </div>
+    </div>
 </template>
 
 <style scoped>
