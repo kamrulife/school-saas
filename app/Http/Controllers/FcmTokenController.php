@@ -28,6 +28,15 @@ class FcmTokenController extends Controller
             return response()->json(['message' => 'Missing tenant school_id'], 422);
         }
 
+        // Deactivate older stale tokens for this student on the same platform
+        FcmToken::query()
+            ->active()
+            ->where('school_id', $schoolId)
+            ->where('student_id', $studentId)
+            ->where('platform', $data['platform'] ?? 'android')
+            ->where('token', '!=', $data['token'])
+            ->update(['revoked_at' => now()]);
+
         $record = FcmToken::updateOrCreate(
             ['token' => $data['token']],
             [

@@ -23,6 +23,10 @@ class FcmV1Service
             ->all();
 
         if (empty($tokens)) {
+            Log::info('FCM v1 skipped: no active tokens for student', [
+                'school_id' => $schoolId,
+                'student_id' => $studentId,
+            ]);
             return 0;
         }
 
@@ -65,6 +69,12 @@ class FcmV1Service
             if ($response->successful()) {
                 $sent++;
                 FcmToken::where('token', $token)->update(['last_used_at' => now()]);
+                Log::info('FCM v1 sent', [
+                    'school_id' => $schoolId,
+                    'student_id' => $studentId,
+                    'token' => $this->maskToken($token),
+                    'status' => $response->status(),
+                ]);
             } else {
                 $body = $response->json();
                 $errorCode = $body['error']['details'][0]['errorCode'] ?? ($body['error']['status'] ?? '');
@@ -74,6 +84,7 @@ class FcmV1Service
                 Log::warning('FCM v1 send failed', [
                     'school_id' => $schoolId,
                     'student_id' => $studentId,
+                    'token' => $this->maskToken($token),
                     'status' => $response->status(),
                     'error' => $errorCode,
                 ]);
@@ -122,5 +133,14 @@ class FcmV1Service
     private function base64UrlEncode(string $data): string
     {
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    private function maskToken(string $token): string
+    {
+        $len = strlen($token);
+        if ($len <= 16) {
+            return substr($token, 0, 4).'...';
+        }
+        return substr($token, 0, 10).'...'.substr($token, -6);
     }
 }

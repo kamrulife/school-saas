@@ -331,12 +331,20 @@ class AttendanceController extends Controller
                 );
 
                 event(new AttendanceVoiceCallTriggered($sid, $student->id, $payload));
-                app(\App\Services\FcmV1Service::class)->sendAttendanceCall(
-                    $sid,
-                    $student->id,
-                    $payload['school_name'] ?: 'Xeneex School',
-                    ['date' => $data['date']]
-                );
+                try {
+                    app(\App\Services\FcmV1Service::class)->sendAttendanceCall(
+                        $sid,
+                        $student->id,
+                        $payload['school_name'] ?: 'Xeneex School',
+                        ['date' => $data['date']]
+                    );
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error('FCM attendance call dispatch failed', [
+                        'school_id' => $sid,
+                        'student_id' => $student->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
         }
 

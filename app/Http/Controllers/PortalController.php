@@ -427,7 +427,8 @@ class PortalController extends Controller
         return $this->page($request, 'student-id-card', 'Portal/StudentIdCard', function ($student) use ($qr, $barcode) {
             $settings = app(\App\Services\SiteSettings::class);
             $web = app(\App\Services\WebsiteSettings::class);
-            $fullName = $web->schoolName();
+            $student->loadMissing(['school', 'schoolClass', 'section', 'academicSession']);
+            $fullName = trim((string) ($student->school?->name ?: $web->schoolName() ?: $settings->get('site_name')));
             $address = trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\n", "\r"], ', ', (string) $web->get('web_address'))));
             $website = (string) ($web->get('web_website') ?: $web->get('web_url') ?: parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'school.edu.bd');
             $website = preg_replace('#^https?://#i', '', $website) ?: 'school.edu.bd';
@@ -436,7 +437,6 @@ class PortalController extends Controller
                 ?: $web->get('web_motto')
                 ?: 'Student Identity Card'));
 
-            $student->loadMissing(['schoolClass', 'section', 'academicSession']);
             $uid = (string) ($student->student_uid ?? '');
             $classLabel = trim(collect([
                 $student->schoolClass?->name,
@@ -467,8 +467,8 @@ class PortalController extends Controller
                     'blood_group' => (string) ($student->blood_group ?: '—'),
                     'father_phone' => (string) ($student->father_phone ?: $student->phone ?: '—'),
                     'student_uid' => $uid ?: '—',
-                    'barcode' => $uid !== '' ? $barcode->svg($uid) : '',
-                    'qr' => $uid !== '' ? $qr->svg(url('/student/'.$student->id)) : '',
+                    'barcode' => $uid !== '' ? $barcode->render(url('/id/'.$uid), 2, 40) : '',
+                    'qr' => $uid !== '' ? $qr->render($uid, 180) : '',
                 ],
             ];
         });
