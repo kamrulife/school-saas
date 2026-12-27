@@ -155,15 +155,16 @@ class FrontendController extends Controller
         $name = $prefix.'-'.time().'.'.strtolower($file->getClientOriginalExtension() ?: 'png');
         $file->move($dir, $name);
 
-        return '/uploads/saas/'.$name;
+        return '/uploads/saas/'.$name.'?v='.time();
     }
 
     private function deleteUpload(string $url): void
     {
-        if (! str_starts_with($url, '/uploads/saas/')) {
+        $cleanUrl = (string) (parse_url($url, PHP_URL_PATH) ?: $url);
+        if (! str_starts_with($cleanUrl, '/uploads/saas/')) {
             return;
         }
-        $path = public_path(ltrim($url, '/'));
+        $path = public_path(ltrim($cleanUrl, '/'));
         if (is_file($path)) {
             @unlink($path);
         }

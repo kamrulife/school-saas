@@ -1,0 +1,1 @@
+import{p as t,D as s,C as a,P as r,x as o,E as c}from"./index-Cka0nndY.js";const i={__name:"PageStyle",props:{css:{type:String,required:!0}},setup(e){return(n,p)=>(t(),s(c("style"),null,{default:a(()=>[r(o(e.css),1)]),_:1}))}};export{i as _};

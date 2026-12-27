@@ -1,6 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import axios from 'axios';
 import jsQR from 'jsqr';
 import {
@@ -120,6 +122,8 @@ const canvasEl = ref(null);
 const cameraActive = ref(false);
 const cameraError = ref('');
 const cameraInfo = ref('');
+const permissionState = ref('prompt');
+const isNativePlatform = Capacitor.isNativePlatform();
 const videoDevices = ref([]);
 const selectedDeviceId = ref('');
 const facingMode = ref('environment');
@@ -201,6 +205,56 @@ async function openMediaStream() {
     throw lastErr;
 }
 
+async function openNativeSettings() {
+    try {
+        await Capacitor.Plugins?.CameraPermission?.openAppSettings?.();
+    } catch {
+        // ignore
+    }
+}
+
+async function ensureCameraPermission() {
+    const plugin = isNativePlatform ? Capacitor.Plugins?.CameraPermission : null;
+    if (plugin) {
+        try {
+            let res = await plugin.checkCameraPermission();
+            if (res?.state !== 'granted') {
+                res = await plugin.requestCameraPermission();
+            }
+            permissionState.value = res?.state || 'denied';
+            if (permissionState.value !== 'granted') {
+                cameraError.value = 'Camera permission denied. Please allow camera access.';
+                if (
+                    permissionState.value === 'permanently_denied' &&
+                    typeof window !== 'undefined' &&
+                    !window.sessionStorage?.getItem('qr_cam_settings_opened')
+                ) {
+                    window.sessionStorage?.setItem('qr_cam_settings_opened', '1');
+                    await openNativeSettings();
+                }
+                return false;
+            }
+            return true;
+        } catch {
+            // fallback to web getUserMedia
+        }
+    }
+
+    if (navigator.permissions?.query) {
+        try {
+            const status = await navigator.permissions.query({ name: 'camera' });
+            permissionState.value = status.state;
+            if (status.state === 'denied') {
+                cameraError.value = 'Camera permission denied. Please allow camera access.';
+                return false;
+            }
+        } catch {
+            // ignore unsupported permissions query
+        }
+    }
+    return true;
+}
+
 async function startCamera(retried = false) {
     stopCamera();
     cameraError.value = '';
@@ -209,6 +263,8 @@ async function startCamera(retried = false) {
         cameraError.value = 'Camera access is not supported in this browser.';
         return;
     }
+    const allowed = await ensureCameraPermission();
+    if (!allowed) return;
     try {
         mediaStream = await openMediaStream();
         loadVideoDevices();
@@ -419,9 +475,32 @@ watch(activeMode, (mode) => {
     }
 });
 
+let appStateHandle = null;
+
+onMounted(async () => {
+    if (isNativePlatform) {
+        try {
+            appStateHandle = await CapApp.addListener('appStateChange', async ({ isActive }) => {
+                if (!isActive || activeMode.value !== 'qr') return;
+                const plugin = Capacitor.Plugins?.CameraPermission;
+                if (!plugin) return;
+                const res = await plugin.checkCameraPermission();
+                permissionState.value = res?.state || 'prompt';
+                if (permissionState.value === 'granted' && !cameraActive.value) {
+                    cameraError.value = '';
+                    startCamera();
+                }
+            });
+        } catch {
+            // ignore
+        }
+    }
+});
+
 onBeforeUnmount(() => {
     stopCamera();
     if (popupTimer) clearTimeout(popupTimer);
+    if (appStateHandle?.remove) appStateHandle.remove();
 });
 
 const settingsForm = useForm({
@@ -732,7 +811,17 @@ function statusClass(status) {
                 </div>
             </div>
 
-            <p v-if="cameraError" class="text-xs font-medium text-rose-600 dark:text-rose-400">{{ cameraError }}</p>
+            <div v-if="cameraError" class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs font-medium text-rose-600 dark:text-rose-400">{{ cameraError }}</p>
+                <button
+                    v-if="isNativePlatform && (permissionState === 'permanently_denied' || permissionState === 'denied')"
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    @click="openNativeSettings"
+                >
+                    Open Settings
+                </button>
+            </div>
 
             <form class="flex items-center gap-2" @submit.prevent="submitManualQr">
                 <input

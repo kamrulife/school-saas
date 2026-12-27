@@ -13,8 +13,11 @@
         $faviconUrl = $saasFavicon ?: $siteFavicon;
     @endphp
     @if ($faviconUrl)
-        <link rel="icon" href="{{ $faviconUrl }}?v={{ md5($faviconUrl) }}">
-        <link rel="shortcut icon" href="{{ $faviconUrl }}?v={{ md5($faviconUrl) }}">
+        @php
+            $versionedFavicon = str_contains($faviconUrl, '?') ? $faviconUrl : $faviconUrl.'?v='.md5($faviconUrl);
+        @endphp
+        <link rel="icon" href="{{ $versionedFavicon }}">
+        <link rel="shortcut icon" href="{{ $versionedFavicon }}">
     @endif
     <link rel="apple-touch-icon" href="{{ $site['pwa_icon_url'] }}">
     <meta name="theme-color" content="#f6f7fb" id="theme-color">

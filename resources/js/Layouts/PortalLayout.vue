@@ -22,7 +22,6 @@ import FooterCredit from '../Components/FooterCredit.vue';
 import OfflineScreen from '../Components/OfflineScreen.vue';
 import ThemeToggle from '../Components/ThemeToggle.vue';
 import ToastContainer from '../Components/ToastContainer.vue';
-import InstallBanner from '../Components/InstallBanner.vue';
 import AttendanceCallScreen from '../Components/AttendanceCallScreen.vue';
 import { portalActive, portalNav } from '../Utils/portalNav';
 import { useLayoutStore } from '../Stores/layout';
@@ -318,7 +317,6 @@ onMounted(() => network.init());
         </nav>
 
         <AttendanceCallScreen />
-        <InstallBanner />
         <ToastContainer />
     </div>
 </template>

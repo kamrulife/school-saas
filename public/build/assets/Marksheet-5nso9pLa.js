@@ -1,0 +1,1 @@
+import{_ as e}from"./AcademicTranscript-Bi6L9SFm.js";import{p as r,q as s,B as a}from"./index-Cka0nndY.js";const c={class:"ms-page"},_={__name:"Marksheet",props:{transcript:{type:Object,required:!0}},setup(t){return(n,p)=>(r(),s("div",c,[a(e,{transcript:t.transcript},null,8,["transcript"])]))}};export{_ as default};

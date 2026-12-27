@@ -7,7 +7,6 @@ import AppLogo from '../Components/AppLogo.vue';
 import BottomNav from '../Components/BottomNav.vue';
 import FooterCredit from '../Components/FooterCredit.vue';
 import Dropdown from '../Components/Dropdown.vue';
-import InstallBanner from '../Components/InstallBanner.vue';
 import NetworkBadge from '../Components/NetworkBadge.vue';
 import ThemeToggle from '../Components/ThemeToggle.vue';
 import ToastContainer from '../Components/ToastContainer.vue';
@@ -656,7 +655,6 @@ onUnmounted(() => {
         </div>
 
         <BottomNav :menu-open="mobileOpen" :active-hub="activeHubName" @menu="toggleMobile" @hub="(name) => { activeHubName = name; mobileOpen = false; }" />
-        <InstallBanner />
         <ToastContainer />
     </div>
 </template>

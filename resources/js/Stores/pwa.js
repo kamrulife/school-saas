@@ -14,34 +14,18 @@ export const usePwaStore = defineStore('pwa', () => {
     const isInstallBrowser = /chrome|chromium|edg|brave|samsungbrowser|opera|opr/i.test(navigator.userAgent)
         && !/firefox|fxios/i.test(navigator.userAgent);
 
-    const canInstall = computed(() => !!deferredPrompt.value && !standalone.value);
-    // iOS Safari never fires `beforeinstallprompt`; show manual instructions instead.
-    const showIosHint = computed(() => isIos && !standalone.value);
-    // Show the favicon FAB even before Chrome fires beforeinstallprompt (often delayed on first visit).
-    const showInstallUi = computed(
-        () => !standalone.value && !dismissed.value && (canInstall.value || showIosHint.value || isInstallBrowser),
-    );
+    const canInstall = computed(() => false);
+    const showIosHint = computed(() => false);
+    const showInstallUi = computed(() => false);
 
     function init() {
-        window.addEventListener('beforeinstallprompt', (event) => {
-            event.preventDefault();
-            deferredPrompt.value = event;
-        });
-        window.addEventListener('appinstalled', () => {
-            deferredPrompt.value = null;
-            standalone.value = true;
-        });
         window.matchMedia('(display-mode: standalone)').addEventListener?.('change', (event) => {
             standalone.value = event.matches || window.navigator.standalone === true;
         });
     }
 
     async function install() {
-        if (!deferredPrompt.value) return false;
-        deferredPrompt.value.prompt();
-        await deferredPrompt.value.userChoice;
-        deferredPrompt.value = null;
-        return true;
+        return false;
     }
 
     function dismiss() {
