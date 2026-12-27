@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import PlatformLayout from '../../Layouts/PlatformLayout.vue';
+import PasswordInput from '../../Components/PasswordInput.vue';
 
 defineOptions({ layout: PlatformLayout });
 
@@ -149,19 +150,22 @@ function save() {
             </label>
             <label class="col-span-2 text-sm">
                 বর্তমান পাসওয়ার্ড (পাসওয়ার্ড বদলাতে চাইলে দিন)
-                <input v-model="credForm.current_password" type="password" autocomplete="current-password" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <PasswordInput v-model="credForm.current_password" id="sa-current-password" autocomplete="current-password" :icon="false" :invalid="!!credForm.errors.current_password" class="mt-1" />
                 <span v-if="credForm.errors.current_password" class="mt-1 block text-xs text-rose-600">{{ credForm.errors.current_password }}</span>
             </label>
             <label class="text-sm">
                 নতুন পাসওয়ার্ড
-                <input v-model="credForm.new_password" type="password" autocomplete="new-password" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <PasswordInput v-model="credForm.new_password" id="sa-new-password" autocomplete="new-password" :icon="false" :invalid="!!credForm.errors.new_password" class="mt-1" />
                 <span v-if="credForm.errors.new_password" class="mt-1 block text-xs text-rose-600">{{ credForm.errors.new_password }}</span>
             </label>
             <label class="text-sm">
                 নতুন পাসওয়ার্ড নিশ্চিত করুন
-                <input v-model="credForm.new_password_confirmation" type="password" autocomplete="new-password" class="mt-1 w-full rounded-lg border px-3 py-2">
+                <PasswordInput v-model="credForm.new_password_confirmation" id="sa-new-password-confirm" autocomplete="new-password" :icon="false" class="mt-1" />
             </label>
         </div>
+        <p v-if="credForm.recentlySuccessful" class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+            Super Admin ID ও পাসওয়ার্ড সফলভাবে আপডেট হয়েছে।
+        </p>
     </section>
 
     <form class="space-y-6" @submit.prevent="save">

@@ -1,6 +1,7 @@
 <script setup>
 import { Head, useForm } from '@inertiajs/vue3';
 import GuestLayout from '../../Layouts/GuestLayout.vue';
+import PasswordInput from '../../Components/PasswordInput.vue';
 
 defineOptions({ layout: GuestLayout });
 
@@ -18,7 +19,7 @@ const form = useForm({ email: '', password: '', remember: false });
         </div>
         <div>
             <label class="text-xs font-semibold text-slate-500 uppercase">Password</label>
-            <input v-model="form.password" type="password" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 dark:border-white/10 dark:bg-slate-800" />
+            <PasswordInput v-model="form.password" :icon="false" class="mt-1" />
         </div>
         <button class="w-full rounded-xl bg-emerald-600 py-2.5 font-semibold text-white" :disabled="form.processing">Sign in</button>
     </form>
