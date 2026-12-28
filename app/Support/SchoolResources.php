@@ -113,7 +113,7 @@ class SchoolResources
                 'fields' => [
                     ['key' => 'name', 'label' => 'Name', 'type' => 'text', 'rules' => 'required|string|max:80', 'unique' => true],
                     ['key' => 'amount', 'label' => 'Default amount', 'type' => 'money', 'rules' => 'required|numeric|min:0|max:99999999', 'default' => 0],
-                    ['key' => 'frequency', 'label' => 'Frequency', 'type' => 'select', 'rules' => 'required|in:monthly,exam,yearly,one_time,once,term', 'default' => 'monthly', 'options' => self::options(['monthly' => 'Monthly', 'exam' => 'Exam', 'yearly' => 'Yearly', 'one_time' => 'One time', 'once' => 'One time', 'term' => 'Term'])],
+                    ['key' => 'frequency', 'label' => 'Frequency', 'type' => 'select', 'rules' => 'required|in:monthly,exam,yearly,one_time,once,term', 'default' => 'monthly', 'options' => self::options(['monthly' => 'Monthly', 'exam' => 'Exam', 'yearly' => 'Yearly', 'one_time' => 'One time', 'term' => 'Term'])],
                 ],
             ],
 

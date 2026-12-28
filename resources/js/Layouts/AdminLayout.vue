@@ -166,12 +166,12 @@ const hubSections = computed(() => {
     const hub = activeHub.value;
     if (!hub) return [];
     const sections = [];
-    let current = { title: hub.name, items: [] };
+    let current = { title: hub.name, icon: hub.icon, items: [] };
 
     for (const child of hub.children) {
         if (child.section) {
             if (current.items.length) sections.push(current);
-            current = { title: child.section, items: [] };
+            current = { title: child.section, icon: child.icon || hub.icon, items: [] };
         } else if (child.children?.length) {
             for (const nested of child.children) {
                 current.items.push({ ...nested, icon: nested.icon || child.icon || hub.icon });
@@ -605,43 +605,32 @@ onUnmounted(() => {
                             </div>
 
                             <div v-for="section in hubSections" :key="section.title" class="space-y-3">
-                                <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                                    {{ t(section.title) }}
+                                <h2 class="flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                                    <component :is="section.icon" class="size-4 shrink-0 text-[#006a4e] dark:text-emerald-400" />
+                                    <span>{{ t(section.title) }}</span>
                                 </h2>
                                 <div class="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
                                     <template v-for="card in section.items" :key="`${card.switchTo ?? card.href}-${card.name}`">
                                         <button
                                             v-if="card.switchTo !== undefined"
                                             type="button"
-                                            class="group flex cursor-pointer flex-col justify-between rounded-xl border bg-white p-2.5 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006a4e]/40 hover:shadow-md sm:p-4 dark:bg-[#13201b] dark:hover:border-emerald-500/40"
+                                            class="group flex min-h-[52px] cursor-pointer items-center rounded-xl border bg-white px-3 py-2.5 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006a4e]/40 hover:shadow-md sm:min-h-[60px] sm:px-4 sm:py-3.5 dark:bg-[#13201b] dark:hover:border-emerald-500/40"
                                             :class="card.active ? 'border-[#006a4e] ring-1 ring-[#006a4e]/25 dark:border-emerald-500' : 'border-[#d5e0d8] dark:border-white/10'"
                                             @click="switchBranch(card.switchTo); activeHubName = null"
                                         >
-                                            <div class="hidden size-8 items-center justify-center rounded-lg bg-[#006a4e]/10 text-[#006a4e] transition duration-200 group-hover:bg-[#006a4e] group-hover:text-white sm:flex sm:size-10 dark:bg-emerald-500/15 dark:text-emerald-300">
-                                                <component :is="card.icon" class="size-4 sm:size-5" />
-                                            </div>
-                                            <div class="sm:mt-3">
-                                                <p class="line-clamp-2 text-xs leading-tight font-semibold text-slate-900 sm:text-sm dark:text-white">{{ t(card.name) }}</p>
-                                                <p class="mt-1 hidden line-clamp-2 text-xs text-slate-500 sm:block dark:text-slate-400">{{ t(section.title) }}</p>
-                                            </div>
+                                            <p class="line-clamp-2 text-xs leading-tight font-semibold text-slate-900 sm:text-sm dark:text-white">{{ t(card.name) }}</p>
                                         </button>
                                         <Link
                                             v-else
                                             :href="card.href"
-                                            class="group flex-col justify-between rounded-xl border bg-white p-2.5 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006a4e]/40 hover:shadow-md sm:p-4 dark:bg-[#13201b] dark:hover:border-emerald-500/40"
+                                            class="group min-h-[52px] items-center rounded-xl border bg-white px-3 py-2.5 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006a4e]/40 hover:shadow-md sm:min-h-[60px] sm:px-4 sm:py-3.5 dark:bg-[#13201b] dark:hover:border-emerald-500/40"
                                             :class="[
                                                 card.hideOnMobile ? 'hidden md:flex' : 'flex',
                                                 isActive(page.url, card.href) ? 'border-[#006a4e] ring-1 ring-[#006a4e]/25 dark:border-emerald-500' : 'border-[#d5e0d8] dark:border-white/10',
                                             ]"
                                             @click="activeHubName = null"
                                         >
-                                            <div class="hidden size-8 items-center justify-center rounded-lg bg-[#006a4e]/10 text-[#006a4e] transition duration-200 group-hover:bg-[#006a4e] group-hover:text-white sm:flex sm:size-10 dark:bg-emerald-500/15 dark:text-emerald-300">
-                                                <component :is="card.icon" class="size-4 sm:size-5" />
-                                            </div>
-                                            <div class="sm:mt-3">
-                                                <p class="line-clamp-2 text-xs leading-tight font-semibold text-slate-900 sm:text-sm dark:text-white">{{ t(card.name) }}</p>
-                                                <p class="mt-1 hidden line-clamp-2 text-xs text-slate-500 sm:block dark:text-slate-400">{{ t(section.title) }}</p>
-                                            </div>
+                                            <p class="line-clamp-2 text-xs leading-tight font-semibold text-slate-900 sm:text-sm dark:text-white">{{ t(card.name) }}</p>
                                         </Link>
                                     </template>
                                 </div>

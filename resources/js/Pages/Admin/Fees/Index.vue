@@ -401,32 +401,33 @@ watch(selectedHead, (h) => { if (h && !create.amount) create.amount = h.amount; 
     </Modal>
 
     <Modal :show="showCreate" title="New invoice" @close="showCreate = false">
-        <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="submitCreate">
-            <FormField label="Student" hint="Leave empty to bill a whole class.">
-                <select v-model="create.student_id" class="input">
+        <form class="grid grid-cols-2 gap-3" @submit.prevent="submitCreate">
+            <FormField label="Student" class="min-w-0">
+                <select v-model="create.student_id" class="input w-full min-w-0">
                     <option value="">One class…</option>
                     <option v-for="s in lookups.students" :key="s.id" :value="s.id">{{ s.label }}</option>
                 </select>
+                <p class="mt-1 text-[11px] leading-tight text-slate-500">Leave empty to bill a whole class.</p>
             </FormField>
-            <FormField label="Or class">
-                <select v-model="create.class_id" class="input" :disabled="!!create.student_id">
+            <FormField label="Or class" class="min-w-0">
+                <select v-model="create.class_id" class="input w-full min-w-0" :disabled="!!create.student_id">
                     <option value="">Select class</option>
                     <option v-for="c in lookups.classes" :key="c.id" :value="c.id">{{ c.label }}</option>
                 </select>
             </FormField>
-            <FormField label="Fee head">
-                <select v-model="create.fee_head_id" class="input">
+            <FormField label="Fee head" class="min-w-0">
+                <select v-model="create.fee_head_id" class="input w-full min-w-0">
                     <option value="">Custom</option>
                     <option v-for="h in lookups.fee_heads" :key="h.id" :value="h.id">{{ h.label }}</option>
                 </select>
             </FormField>
-            <FormField label="Title"><input v-model="create.title" type="text" class="input" /></FormField>
-            <FormField label="Amount" :error="create.errors.amount"><input v-model="create.amount" type="number" step="0.01" class="input" /></FormField>
-            <FormField label="Discount"><input v-model="create.discount" type="number" step="0.01" class="input" /></FormField>
-            <FormField label="Period"><input v-model="create.period" type="text" placeholder="2026-10" class="input" /></FormField>
-            <FormField label="Due on"><input v-model="create.due_on" type="date" class="input" /></FormField>
-            <p v-if="create.errors.student_id" class="field-error sm:col-span-2">{{ create.errors.student_id }}</p>
-            <div class="flex justify-end sm:col-span-2"><button class="btn btn-primary" :disabled="create.processing">Create</button></div>
+            <FormField label="Title" class="min-w-0"><input v-model="create.title" type="text" class="input w-full min-w-0" /></FormField>
+            <FormField label="Amount" class="min-w-0" :error="create.errors.amount"><input v-model="create.amount" type="number" step="0.01" class="input w-full min-w-0" /></FormField>
+            <FormField label="Discount" class="min-w-0"><input v-model="create.discount" type="number" step="0.01" class="input w-full min-w-0" /></FormField>
+            <FormField label="Period" class="min-w-0"><input v-model="create.period" type="text" placeholder="2026-10" class="input w-full min-w-0" /></FormField>
+            <FormField label="Due on" class="min-w-0"><input v-model="create.due_on" type="date" class="input w-full min-w-0" /></FormField>
+            <p v-if="create.errors.student_id" class="field-error col-span-2">{{ create.errors.student_id }}</p>
+            <div class="col-span-2 flex justify-end"><button class="btn btn-primary" :disabled="create.processing">Create</button></div>
         </form>
     </Modal>
 

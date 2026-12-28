@@ -60,7 +60,12 @@ public class IncomingCallActivity extends AppCompatActivity {
         }
 
         buildUi(callerTitle);
-        startRingtoneAndVibration();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
     }
 
     private void buildUi(String callerTitle) {
@@ -135,23 +140,9 @@ public class IncomingCallActivity extends AppCompatActivity {
     }
 
     private void stopAlert() {
-        if (mediaPlayer != null) {
-            try {
-                if (mediaPlayer.isPlaying()) {
-                    mediaPlayer.stop();
-                }
-                mediaPlayer.release();
-            } catch (Exception ignored) {
-            }
-            mediaPlayer = null;
-        }
-        if (vibrator != null) {
-            vibrator.cancel();
-        }
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) {
-            nm.cancel(9001);
-        }
+        Intent stopIntent = new Intent(this, AttendanceCallService.class);
+        stopIntent.setAction(AttendanceCallService.ACTION_STOP);
+        startService(stopIntent);
     }
 
     private void onAccept() {
@@ -191,7 +182,6 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        stopAlert();
         super.onDestroy();
     }
 }
