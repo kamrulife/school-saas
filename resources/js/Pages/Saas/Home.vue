@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import SaasLayout from '../../Layouts/SaasLayout.vue';
 
@@ -8,6 +8,121 @@ defineProps({ packages: { type: Array, default: () => [] } });
 
 const c = computed(() => usePage().props.saasContent || {});
 const apkToast = ref('');
+
+const videoEmbed = computed(() => c.value.landing_video_embed || {});
+const hasLandingVideo = computed(() => Boolean(c.value.landing_video_enabled && videoEmbed.value?.embed_url));
+const videoSectionRef = ref(null);
+const videoIframeRef = ref(null);
+const videoTagRef = ref(null);
+const iframeSrc = ref('');
+const isMuted = ref(true);
+let observer = null;
+
+function postYouTubeCommand(func) {
+    const win = videoIframeRef.value?.contentWindow;
+    if (!win) return;
+    win.postMessage(JSON.stringify({ event: 'command', func, args: '' }), '*');
+}
+
+function toggleVideoSound() {
+    if (videoEmbed.value?.provider === 'upload' && videoTagRef.value) {
+        videoTagRef.value.muted = !videoTagRef.value.muted;
+        isMuted.value = videoTagRef.value.muted;
+        return;
+    }
+    if (videoEmbed.value?.provider !== 'youtube') return;
+    if (isMuted.value) {
+        postYouTubeCommand('unMute');
+        isMuted.value = false;
+    } else {
+        postYouTubeCommand('mute');
+        isMuted.value = true;
+    }
+}
+
+function unlockAudioOnInteraction() {
+    if (videoEmbed.value?.provider === 'upload' && videoTagRef.value) {
+        videoTagRef.value.muted = false;
+        isMuted.value = false;
+        videoTagRef.value.play().catch(() => {});
+    } else if (videoEmbed.value?.provider === 'youtube') {
+        postYouTubeCommand('unMute');
+        isMuted.value = false;
+    }
+    window.removeEventListener('click', unlockAudioOnInteraction);
+    window.removeEventListener('touchstart', unlockAudioOnInteraction);
+    window.removeEventListener('keydown', unlockAudioOnInteraction);
+}
+
+onMounted(() => {
+    if (!hasLandingVideo.value || !videoSectionRef.value) return;
+
+    const provider = videoEmbed.value?.provider;
+
+    if (provider === 'upload' && videoTagRef.value) {
+        videoTagRef.value.muted = false;
+        isMuted.value = false;
+        videoTagRef.value.play().catch(() => {
+            // Browser blocked unmuted autoplay: fall back to muted and unmute on first interaction
+            if (!videoTagRef.value) return;
+            videoTagRef.value.muted = true;
+            isMuted.value = true;
+            videoTagRef.value.play().catch(() => {});
+            window.addEventListener('click', unlockAudioOnInteraction, { once: true });
+            window.addEventListener('touchstart', unlockAudioOnInteraction, { once: true });
+            window.addEventListener('keydown', unlockAudioOnInteraction, { once: true });
+        });
+    } else if (provider === 'youtube') {
+        iframeSrc.value = videoEmbed.value.embed_url;
+        setTimeout(() => {
+            postYouTubeCommand('playVideo');
+            postYouTubeCommand('unMute');
+            isMuted.value = false;
+        }, 600);
+    }
+
+    observer = new IntersectionObserver(
+        (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+
+            const isVisible = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+
+            if (provider === 'upload' && videoTagRef.value) {
+                if (isVisible) {
+                    videoTagRef.value.play().catch(() => {});
+                } else {
+                    videoTagRef.value.pause();
+                }
+                return;
+            }
+
+            if (isVisible) {
+                if (!iframeSrc.value) {
+                    iframeSrc.value = videoEmbed.value.embed_url;
+                }
+                if (provider === 'youtube') {
+                    postYouTubeCommand('playVideo');
+                }
+            } else if (provider === 'youtube' && iframeSrc.value) {
+                postYouTubeCommand('pauseVideo');
+            }
+        },
+        { threshold: [0, 0.5] }
+    );
+
+    observer.observe(videoSectionRef.value);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('click', unlockAudioOnInteraction);
+    window.removeEventListener('touchstart', unlockAudioOnInteraction);
+    window.removeEventListener('keydown', unlockAudioOnInteraction);
+    if (observer) {
+        observer.disconnect();
+        observer = null;
+    }
+});
 
 function handleMissingApk() {
     apkToast.value = 'APK not available yet.';
@@ -21,7 +136,7 @@ function handleMissingApk() {
     <Head :title="c.brand_name || 'স্কুল সফটওয়্যার'" />
 
     <section class="hero">
-        <div class="saas-wrap hero-grid">
+        <div class="saas-wrap hero-grid" :class="{ 'grid-cols-1': c.hero_image_enabled === false }" :style="c.hero_image_enabled === false ? 'grid-template-columns: 1fr;' : ''">
             <div>
                 <span class="pill">{{ c.hero_badge }}</span>
                 <h1>{{ c.hero_title }}</h1>
@@ -34,8 +149,54 @@ function handleMissingApk() {
                 </div>
                 <p v-if="apkToast" class="mt-2 inline-block rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 border border-amber-200">{{ apkToast }}</p>
             </div>
-            <div class="hero-art">
+            <div v-if="c.hero_image_enabled !== false" class="hero-art">
                 <img :src="c.hero_image_url || '/site/images/saas-hero-school.png'" alt="" class="hero-photo">
+            </div>
+        </div>
+    </section>
+
+    <section v-if="hasLandingVideo" ref="videoSectionRef" class="py-8 bg-white">
+        <div class="saas-wrap">
+            <div class="mx-auto max-w-4xl">
+                <div class="relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950 shadow-lg ring-1 ring-slate-200">
+                    <video
+                        v-if="videoEmbed.provider === 'upload'"
+                        ref="videoTagRef"
+                        :src="videoEmbed.embed_url"
+                        class="h-full w-full object-contain"
+                        controls
+                        muted
+                        playsinline
+                        preload="metadata"
+                    />
+                    <template v-else>
+                        <iframe
+                            v-if="iframeSrc"
+                            ref="videoIframeRef"
+                            :src="iframeSrc"
+                            class="h-full w-full border-0"
+                            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                            allowfullscreen
+                            loading="lazy"
+                            title="Landing Page Video"
+                        />
+                        <div v-else class="flex h-full w-full items-center justify-center text-sm text-slate-300">
+                            ভিডিও প্রিভিউ লোড হচ্ছে...
+                        </div>
+                    </template>
+                </div>
+                <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <span>অটোপ্লে নীতিমালার কারণে ভিডিওটি শুরুতে মিউট (Muted) অবস্থায় চালু হবে।</span>
+                    <button
+                        v-if="videoEmbed.provider === 'youtube' || videoEmbed.provider === 'upload'"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 font-semibold text-violet-800 hover:bg-violet-200 transition"
+                        @click="toggleVideoSound"
+                    >
+                        <span>{{ isMuted ? '🔊 সাউন্ড চালু করুন' : '🔇 মিউট করুন' }}</span>
+                    </button>
+                    <span v-else class="font-medium text-violet-700">সাউন্ড শুনতে ভিডিওর স্পিকার আইকনে ক্লিক করুন</span>
+                </div>
             </div>
         </div>
     </section>

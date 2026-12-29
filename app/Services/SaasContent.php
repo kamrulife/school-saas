@@ -40,6 +40,10 @@ class SaasContent
             'hero_secondary_label' => 'ডেমো দেখুন',
             'hero_secondary_href' => '/#demos',
             'hero_image_url' => '/site/images/saas-hero-school.png',
+            'hero_image_enabled' => true,
+            'landing_video_url' => '',
+            'landing_video_file_url' => '',
+            'landing_video_enabled' => false,
             'hero_cards' => [
                 ['title' => 'ড্যাশবোর্ড', 'text' => 'আজকের হাজিরা ৯৬%'],
                 ['title' => 'ফি', 'text' => '৳ ১,২৪,৫০০'],
@@ -153,7 +157,24 @@ class SaasContent
             $saved = [];
         }
 
-        return self::merge(self::defaults(), $saved);
+        $merged = self::merge(self::defaults(), $saved);
+        $enabled = filter_var($merged['landing_video_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $merged['landing_video_enabled'] = $enabled;
+        $uploadedVideo = trim((string) ($merged['landing_video_file_url'] ?? ''));
+
+        if ($enabled && $uploadedVideo !== '') {
+            $merged['landing_video_embed'] = [
+                'provider' => 'upload',
+                'embed_url' => $uploadedVideo,
+                'video_id' => null,
+            ];
+        } else {
+            $merged['landing_video_embed'] = $enabled
+                ? VideoUrlParser::parse($merged['landing_video_url'] ?? '')
+                : ['provider' => null, 'embed_url' => null, 'video_id' => null];
+        }
+
+        return $merged;
     }
 
     /** @param array<string, mixed> $data */
@@ -177,6 +198,8 @@ class SaasContent
             }
             if (is_array($value) && is_array($over[$key])) {
                 $base[$key] = array_is_list($over[$key]) ? array_values($over[$key]) : self::merge($value, $over[$key]);
+            } elseif (is_bool($value)) {
+                $base[$key] = filter_var($over[$key], FILTER_VALIDATE_BOOLEAN);
             } elseif (! is_array($value)) {
                 $base[$key] = is_string($over[$key]) ? $over[$key] : (string) $over[$key];
             }

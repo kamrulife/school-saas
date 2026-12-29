@@ -38,6 +38,8 @@ const form = useForm({
     remove_favicon: false,
     hero: null,
     remove_hero: false,
+    landing_video: null,
+    remove_landing_video: false,
     apk: null,
     remove_apk: false,
 });
@@ -55,6 +57,10 @@ function pickFavicon(event) {
 function pickHero(event) {
     form.hero = event.target.files?.[0] || null;
     form.remove_hero = false;
+}
+function pickLandingVideo(event) {
+    form.landing_video = event.target.files?.[0] || null;
+    form.remove_landing_video = false;
 }
 const MAX_APK_BYTES = 200 * 1024 * 1024;
 const uploadErrorModal = ref({ open: false, title: '', message: '' });
@@ -100,6 +106,8 @@ function save() {
         forceFormData: true,
         onSuccess: () => {
             form.content = { ...props.content };
+            form.landing_video = null;
+            form.remove_landing_video = false;
             form.apk = null;
             form.remove_apk = false;
         },
@@ -253,7 +261,13 @@ function save() {
         </section>
 
         <section class="rounded-2xl bg-white p-5 shadow-sm">
-            <h2 class="font-bold">হিরো</h2>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-bold">হিরো</h2>
+                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium">
+                    <input v-model="form.content.hero_image_enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-violet-700 focus:ring-violet-600">
+                    <span>{{ form.content.hero_image_enabled !== false ? 'হিরো ছবি চালু (Visible)' : 'হিরো ছবি বন্ধ (Hidden)' }}</span>
+                </label>
+            </div>
             <div class="mt-3 grid gap-3">
                 <input v-model="form.content.hero_badge" class="rounded-lg border px-3 py-2" placeholder="ব্যাজ">
                 <input v-model="form.content.hero_title" class="rounded-lg border px-3 py-2" placeholder="শিরোনাম">
@@ -277,6 +291,56 @@ function save() {
                 </label>
                 <p v-if="form.errors.hero" class="mt-1 text-xs text-rose-600">{{ form.errors.hero }}</p>
             </label>
+        </section>
+
+        <section class="rounded-2xl bg-white p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-bold">ল্যান্ডিং পেজ ভিডিও (Landing Video)</h2>
+                    <p class="text-xs text-slate-500">হিরো সেকশনের নিচে ১৬:৯ রেসপন্সিভ ভিডিও দেখাতে লিংক দিন ও সক্রিয় করুন।</p>
+                </div>
+                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium">
+                    <input v-model="form.content.landing_video_enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-violet-700 focus:ring-violet-600">
+                    <span>{{ form.content.landing_video_enabled ? 'চালু (Enabled)' : 'বন্ধ (Disabled)' }}</span>
+                </label>
+            </div>
+            <div class="mt-3">
+                <label class="block text-sm font-medium text-slate-700">Video Link</label>
+                <input
+                    v-model="form.content.landing_video_url"
+                    type="url"
+                    class="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+                    placeholder="https://www.youtube.com/watch?v=... অথবা https://fb.watch/... অথবা https://drive.google.com/file/d/.../view"
+                >
+                <p class="mt-1.5 text-xs text-slate-500">
+                    সমর্থিত লিংক: YouTube (<code>youtube.com</code>, <code>youtu.be</code>, <code>shorts</code>), Facebook (<code>facebook.com/.../videos/...</code>, <code>fb.watch</code>), Google Drive (<code>/file/d/{id}/view</code> বা <code>open?id=</code>)।
+                </p>
+            </div>
+
+            <div class="mt-4 border-t pt-4">
+                <label class="block text-sm font-medium text-slate-700">অথবা ভিডিও ফাইল আপলোড করুন (MP4 / WebM / MOV)</label>
+                <div class="mt-2 flex flex-wrap items-center gap-4">
+                    <video
+                        v-if="form.content.landing_video_file_url && !form.remove_landing_video"
+                        :src="form.content.landing_video_file_url"
+                        controls
+                        muted
+                        preload="metadata"
+                        class="h-28 w-48 rounded-xl border bg-slate-950 object-cover"
+                    />
+                    <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/ogg,video/quicktime"
+                        class="text-sm"
+                        @change="pickLandingVideo"
+                    >
+                </div>
+                <p class="mt-1 text-xs text-slate-500">সরাসরি ভিডিও আপলোড করলে লিংকের পরিবর্তে আপলোড করা ভিডিওটি প্রদর্শিত হবে (সর্বোচ্চ ১০০ MB)।</p>
+                <label v-if="form.content.landing_video_file_url" class="mt-2 flex items-center gap-2 text-xs text-rose-600">
+                    <input v-model="form.remove_landing_video" type="checkbox"> আপলোড করা ভিডিও মুছে ফেলুন
+                </label>
+                <p v-if="form.errors.landing_video" class="mt-1 text-xs text-rose-600">{{ form.errors.landing_video }}</p>
+            </div>
         </section>
 
         <section class="rounded-2xl bg-white p-5 shadow-sm">

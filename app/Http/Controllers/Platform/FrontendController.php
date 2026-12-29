@@ -66,6 +66,8 @@ class FrontendController extends Controller
             'remove_favicon' => ['nullable', 'boolean'],
             'hero' => ['nullable', 'image', 'max:4096'],
             'remove_hero' => ['nullable', 'boolean'],
+            'landing_video' => ['nullable', 'file', 'mimes:mp4,webm,ogg,mov', 'max:102400'],
+            'remove_landing_video' => ['nullable', 'boolean'],
             'apk' => [
                 'nullable',
                 'file',
@@ -106,6 +108,16 @@ class FrontendController extends Controller
         );
         if ($content['hero_image_url'] === '') {
             $content['hero_image_url'] = '/site/images/saas-hero-school.png';
+        }
+        $content['landing_video_file_url'] = $this->storeBrandFile(
+            $request,
+            'landing_video',
+            'remove_landing_video',
+            (string) ($content['landing_video_file_url'] ?? ''),
+            'landing-video'
+        );
+        if ($request->hasFile('landing_video')) {
+            $content['landing_video_enabled'] = true;
         }
 
         if ($request->boolean('remove_apk')) {
