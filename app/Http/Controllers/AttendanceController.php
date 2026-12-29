@@ -269,25 +269,32 @@ class AttendanceController extends Controller
                 && $existing->source === 'scan'
                 && in_array($existing->status, ['present', 'late'], true);
 
+            if ($wasScannedPresent) {
+                continue;
+            }
+
             Attendance::updateOrCreate(
                 ['student_id' => $row['student_id'], 'date' => $data['date']],
                 ['status' => $row['status'], 'source' => 'manual', 'marked_by' => $request->user()->id],
             );
 
-            if ($row['status'] !== 'absent' || $wasScannedPresent) {
-                continue;
-            }
+            $audioMap = [
+                'present' => '/audio/attendance/present.mp3',
+                'late' => '/audio/attendance/late.mp3',
+                'absent' => '/audio/attendance/absent.mp3',
+                'leave' => '/audio/attendance/leave.mp3',
+            ];
 
             $student = Student::with(['school', 'branch'])
                 ->find($row['student_id']);
 
             if ($student) {
-                if ($data['notify'] ?? false) {
+                if (($data['notify'] ?? false) && $row['status'] === 'absent') {
                     $notifier->notifyAbsent($student, $data['date']);
                 }
 
                 $sid = (int) ($student->school_id ?? $schoolId);
-                $dedupeKey = "attendance_call_dedupe:manual_save:{$sid}:{$data['date']}:{$student->id}";
+                $dedupeKey = "attendance_call_dedupe:manual_save:{$sid}:{$data['date']}:{$student->id}:{$row['status']}";
                 if (! \Illuminate\Support\Facades\Cache::add($dedupeKey, true, now()->addHours(12))) {
                     continue;
                 }
@@ -302,8 +309,8 @@ class AttendanceController extends Controller
                 $payload = [
                     'source' => 'manual_save',
                     'dedupe_key' => $dedupeKey,
-                    'status' => 'absent',
-                    'audio_url' => '/audio/attendance/absent.mp3',
+                    'status' => $row['status'],
+                    'audio_url' => $audioMap[$row['status']] ?? '/audio/attendance/present.mp3',
                     'student_id' => $student->id,
                     'student_name' => $student->name,
                     'student_photo' => $student->photo_url,

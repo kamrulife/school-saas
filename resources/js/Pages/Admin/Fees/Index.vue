@@ -62,6 +62,13 @@ function runBulkAction(action) {
     }
     if (action === 'collect') {
         if (!network.online) return toast.info('Needs an internet connection.');
+        if (selectedIds.value.length === 1) {
+            const row = props.invoices.find((item) => item.id === selectedIds.value[0]);
+            if (!row || row.due <= 0) return toast.info('Selected invoice is already paid.');
+            openPay(row);
+            return;
+        }
+        if (!window.confirm(`Collect full due for ${selectedIds.value.length} selected invoices?`)) return;
         router.post('/fees/bulk-collect', {
             ids: selectedIds.value,
             inventory_fund_id: props.default_fund_id || props.funds[0]?.id || '',
@@ -227,6 +234,12 @@ function submitPay() {
     pay.post(`/fees/${paying.value.id}/pay`, { preserveScroll: true, onSuccess: () => (paying.value = null) });
 }
 
+function onRowClick(row, event) {
+    if (window.innerWidth >= 768) return;
+    if (event.target.closest('input, button, a, label')) return;
+    if (row.due > 0) openPay(row);
+}
+
 const selectedHead = computed(() => props.lookups.fee_heads?.find((h) => h.id === Number(create.fee_head_id)));
 watch(selectedHead, (h) => { if (h && !create.amount) create.amount = h.amount; });
 </script>
@@ -313,7 +326,7 @@ watch(selectedHead, (h) => { if (h && !create.amount) create.amount = h.amount; 
         <table class="w-full text-left text-sm md:min-w-[720px]">
             <thead class="sticky top-0 z-10 border-b border-slate-100 bg-white text-xs text-slate-500 uppercase dark:border-white/5 dark:bg-surface-dark md:static">
                 <tr>
-                    <th class="w-8 px-2 py-2.5 md:hidden">
+                    <th class="w-8 px-2 py-2.5 md:px-4 md:py-3">
                         <input type="checkbox" class="size-4 accent-brand-600" :checked="allSelected" aria-label="Select all" @change="toggleAll" />
                     </th>
                     <th class="px-2.5 py-2.5 md:px-4 md:py-3">Invoice</th>
@@ -325,11 +338,11 @@ watch(selectedHead, (h) => { if (h && !create.amount) create.amount = h.amount; 
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                <tr v-for="row in invoices" :key="row.id">
-                    <td class="px-2 py-2.5 md:hidden">
+                <tr v-for="row in invoices" :key="row.id" class="cursor-pointer md:cursor-default" @click="onRowClick(row, $event)">
+                    <td class="px-2 py-2.5 md:px-4 md:py-3">
                         <div class="flex items-center gap-1.5">
                             <input v-model="selectedIds" type="checkbox" :value="row.id" class="size-4 shrink-0 accent-brand-600" />
-                            <div class="text-[11px] leading-tight text-slate-500">
+                            <div class="text-[11px] leading-tight text-slate-500 md:hidden">
                                 <p class="font-medium text-slate-700 dark:text-slate-200">{{ row.class_name || '-' }}</p>
                                 <p v-if="row.roll">Roll {{ row.roll }}</p>
                             </div>

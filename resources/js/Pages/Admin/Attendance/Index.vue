@@ -48,7 +48,6 @@ const code = ref('');
 
 // Manual attendance state
 const manualStatuses = ref({});
-const manualNotify = ref(true);
 const manualSaving = ref(false);
 const manualMessage = ref('');
 
@@ -67,27 +66,29 @@ watch(
     (rows) => {
         const next = {};
         for (const r of rows) {
-            if (r.status === 'present' || r.status === 'late') {
-                next[r.id] = 'present';
-            } else if (r.status === 'leave') {
-                next[r.id] = 'leave';
-            } else {
-                next[r.id] = 'absent';
-            }
+            next[r.id] = ['present', 'late', 'absent', 'leave'].includes(r.status) ? r.status : 'absent';
         }
         manualStatuses.value = next;
     },
     { immediate: true },
 );
 
+function isLockedManual(row) {
+    return row?.source === 'scan' && (row?.status === 'present' || row?.status === 'late');
+}
+
 function setManualStatus(studentId, status) {
+    const row = flatStudents.value.find((r) => r.id === studentId);
+    if (isLockedManual(row)) return;
     manualStatuses.value = { ...manualStatuses.value, [studentId]: status };
 }
 
 function markAllManual(status) {
-    const next = {};
+    const next = { ...manualStatuses.value };
     for (const r of flatStudents.value) {
-        next[r.id] = status;
+        if (!isLockedManual(r)) {
+            next[r.id] = status;
+        }
     }
     manualStatuses.value = next;
 }
@@ -98,12 +99,12 @@ function saveManualAttendance() {
     manualMessage.value = '';
     const rows = flatStudents.value.map((r) => ({
         student_id: r.id,
-        status: manualStatuses.value[r.id] || 'present',
+        status: manualStatuses.value[r.id] || 'absent',
     }));
 
     router.post(
         '/attendance',
-        { date: date.value, notify: manualNotify.value, rows },
+        { date: date.value, notify: true, rows },
         {
             preserveScroll: true,
             onSuccess: () => {
@@ -638,7 +639,7 @@ function statusClass(status) {
                 </div>
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">Manual Attendance</h2>
                 <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Mark Present, Late, Absent, or Leave for students class &amp; section-wise.
+                    Mark or update Present, Late, Absent, or Leave for students.
                 </p>
             </div>
             <span class="mt-5 text-xs font-semibold text-emerald-700 group-hover:underline dark:text-emerald-300">
@@ -750,9 +751,10 @@ function statusClass(status) {
                                     ]"
                                     :key="opt.key"
                                     type="button"
-                                    :title="opt.label"
+                                    :disabled="isLockedManual(row)"
+                                    :title="isLockedManual(row) ? 'Locked (ID Card Scan)' : opt.label"
                                     :aria-label="opt.label"
-                                    class="flex h-7 w-8 items-center justify-center rounded-md text-xs font-semibold transition"
+                                    class="flex h-7 w-8 items-center justify-center rounded-md text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
                                     :class="manualStatuses[row.id] === opt.key ? statusClass(opt.key) + ' ring-2 ring-slate-400/50' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'"
                                     @click="setManualStatus(row.id, opt.key)"
                                 >

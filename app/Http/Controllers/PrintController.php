@@ -335,9 +335,35 @@ class PrintController extends Controller
 
     public function receipt(Invoice $invoice): Response
     {
-        $invoice->load(['student.schoolClass', 'student.section', 'payments' => fn ($q) => $q->latest('id')]);
-        $payment = $invoice->payments->first();
+        $invoice->load(['student.schoolClass', 'student.section']);
+
+        $payments = $invoice->payments()
+            ->where('school_id', $invoice->school_id)
+            ->when($invoice->branch_id !== null, fn ($q) => $q->where('branch_id', $invoice->branch_id))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $payment = $payments->last();
         abort_unless($payment, 404);
+
+        $invoiceTotal = max(0.0, (float) $invoice->amount - (float) $invoice->discount);
+        $cumulativePaid = 0.0;
+
+        $history = $payments->map(function ($p) use ($invoiceTotal, &$cumulativePaid) {
+            $amount = (float) $p->amount;
+            $cumulativePaid += $amount;
+            $remainingDue = max(0.0, round($invoiceTotal - $cumulativePaid, 2));
+
+            return [
+                'receipt_no' => $p->receipt_no,
+                'paid_at' => $p->paid_on?->toDateString() ?? $p->created_at?->toDateString(),
+                'method' => $p->method,
+                'amount' => $amount,
+                'cumulative_paid' => round($cumulativePaid, 2),
+                'remaining_due' => $remainingDue,
+            ];
+        })->values();
 
         return Inertia::render('Print/Receipt', [
             'invoice' => [
@@ -362,6 +388,7 @@ class PrintController extends Controller
                 'reference' => $payment->reference,
                 'paid_on' => $payment->paid_on?->toDateString(),
             ],
+            'history' => $history,
         ]);
     }
 
