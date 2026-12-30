@@ -430,8 +430,8 @@ class PortalController extends Controller
             $student->loadMissing(['school', 'schoolClass', 'section', 'academicSession']);
             $fullName = trim((string) ($student->school?->name ?: $web->schoolName() ?: $settings->get('site_name')));
             $address = trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\n", "\r"], ', ', (string) $web->get('web_address'))));
-            $website = (string) ($web->get('web_website') ?: $web->get('web_url') ?: parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'school.edu.bd');
-            $website = preg_replace('#^https?://#i', '', $website) ?: 'school.edu.bd';
+            $website = trim((string) ($web->get('web_website') ?: $web->get('web_url') ?: ''));
+            $website = $website !== '' ? (preg_replace('#^https?://#i', '', $website) ?: '') : '';
             $tagline = trim((string) ($settings->get('id_card_tagline')
                 ?: $web->get('web_tagline')
                 ?: $web->get('web_motto')

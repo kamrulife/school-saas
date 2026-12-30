@@ -155,13 +155,15 @@ const initials = (name) =>
 
     <Modal :show="showForm" :title="title" :description="editing ? 'Leave the password empty to keep the current one.' : 'They can sign in right away with this email and password.'" @close="closeForm">
         <form class="space-y-4" novalidate @submit.prevent="submit">
-            <FormField label="Full name" for="staff_name" :error="form.errors.name">
-                <input id="staff_name" v-model="form.name" type="text" maxlength="255" autocomplete="off" class="input" :class="{ 'input-error': form.errors.name }" />
-            </FormField>
+            <div class="grid grid-cols-2 gap-3">
+                <FormField label="Full name" for="staff_name" :error="form.errors.name">
+                    <input id="staff_name" v-model="form.name" type="text" maxlength="255" autocomplete="off" class="input" :class="{ 'input-error': form.errors.name }" />
+                </FormField>
 
-            <FormField label="Email" for="staff_email" :error="form.errors.email">
-                <input id="staff_email" v-model="form.email" type="email" autocomplete="off" class="input" :class="{ 'input-error': form.errors.email }" />
-            </FormField>
+                <FormField label="Email" for="staff_email" :error="form.errors.email">
+                    <input id="staff_email" v-model="form.email" type="email" autocomplete="off" class="input" :class="{ 'input-error': form.errors.email }" />
+                </FormField>
+            </div>
 
             <FormField label="Role" :error="form.errors.role">
                 <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Role">
@@ -181,21 +183,23 @@ const initials = (name) =>
                 </div>
             </FormField>
 
-            <FormField v-if="form.role !== 'admin' && custom_roles.length" label="Permission pack (optional)" for="staff_custom_role" :error="form.errors.custom_role_id">
-                <select id="staff_custom_role" v-model="form.custom_role_id" class="input">
-                    <option value="">Use {{ form.role }} defaults from Roles page</option>
-                    <option v-for="r in custom_roles" :key="r.id" :value="r.id">{{ r.name }}</option>
-                </select>
-            </FormField>
+            <div class="grid grid-cols-2 gap-3">
+                <FormField v-if="form.role !== 'admin' && custom_roles.length" label="Permission pack (optional)" for="staff_custom_role" :error="form.errors.custom_role_id">
+                    <select id="staff_custom_role" v-model="form.custom_role_id" class="input">
+                        <option value="">Use {{ form.role }} defaults from Roles page</option>
+                        <option v-for="r in custom_roles" :key="r.id" :value="r.id">{{ r.name }}</option>
+                    </select>
+                </FormField>
 
-            <FormField label="Branch" for="staff_branch" :error="form.errors.branch_id" hint="Assign this admin or user to one branch. Leave empty to allow every campus.">
-                <select id="staff_branch" v-model="form.branch_id" class="input">
-                    <option value="">All branches</option>
-                    <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }} ({{ b.code }})</option>
-                </select>
-            </FormField>
+                <FormField label="Branch" for="staff_branch" :error="form.errors.branch_id" :class="form.role !== 'admin' && custom_roles.length ? '' : 'col-span-2'" hint="Assign this admin or user to one branch. Leave empty to allow every campus.">
+                    <select id="staff_branch" v-model="form.branch_id" class="input">
+                        <option value="">All branches</option>
+                        <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }} ({{ b.code }})</option>
+                    </select>
+                </FormField>
+            </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-2 gap-3">
                 <FormField :label="editing ? 'New password' : 'Password'" for="staff_password" :error="form.errors.password">
                     <PasswordInput id="staff_password" v-model="form.password" :icon="false" autocomplete="new-password" :invalid="!!form.errors.password" />
                 </FormField>
@@ -204,7 +208,7 @@ const initials = (name) =>
                 </FormField>
             </div>
 
-            <div class="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+            <div class="grid grid-cols-2 gap-2.5 pt-2 sm:flex sm:justify-end">
                 <button type="button" class="btn btn-secondary" @click="closeForm">Cancel</button>
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">
                     <LoaderCircle v-if="form.processing" class="size-[18px] animate-spin" /><Save v-else class="size-[18px]" />
