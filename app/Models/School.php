@@ -17,6 +17,8 @@ class School extends Model
         'domain_verify_token',
         'package_id',
         'status',
+        'is_demo',
+        'demo_selected_at',
         'owner_user_id',
         'meta',
     ];
@@ -25,6 +27,8 @@ class School extends Model
     {
         return [
             'domain_verified_at' => 'datetime',
+            'is_demo' => 'boolean',
+            'demo_selected_at' => 'datetime',
             'meta' => 'array',
         ];
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\BlockDemoDeletes;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             IdentifySchool::class,
             SetCurrentBranch::class,
             RememberThemePreview::class,
+            BlockDemoDeletes::class,
             HandleInertiaRequests::class,
         ]);
 
@@ -37,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'zkteco/*',
             'saas/sslcommerz/*',
             'saas/pay/*',
+            'demo/cleanup',
         ]);
 
         $middleware->alias([

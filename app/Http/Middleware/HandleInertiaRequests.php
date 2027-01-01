@@ -81,7 +81,12 @@ class HandleInertiaRequests extends Middleware
                 ...parent::share($request),
                 'web' => fn () => app(SiteData::class)->payload(),
                 'seo' => fn () => app(Seo::class)->forPath($request->getPathInfo()),
-                'flash' => [
+                'demo' => [
+                'is_demo_session' => (bool) $request->session()->get('is_demo_session', false),
+                'mode' => $request->session()->get('demo_mode'),
+                'school_id' => $request->session()->get('demo_school_id'),
+            ],
+            'flash' => [
                     'success' => fn () => $request->session()->get('success'),
                     'error' => fn () => $request->session()->get('error'),
                 ],
@@ -151,6 +156,11 @@ class HandleInertiaRequests extends Middleware
                     'created_at' => $n->created_at->toIso8601String(),
                 ])->all(),
             ] : ['unread' => 0, 'recent' => []],
+            'demo' => [
+                'is_demo_session' => (bool) $request->session()->get('is_demo_session', false),
+                'mode' => $request->session()->get('demo_mode'),
+                'school_id' => $request->session()->get('demo_school_id'),
+            ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

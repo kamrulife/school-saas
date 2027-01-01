@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Student;
 use App\Models\User;
+use App\Services\DemoSchoolService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,9 +20,11 @@ use Inertia\Response;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function create(): Response
+    public function create(DemoSchoolService $demoSchoolService): Response
     {
-        return Inertia::render('Auth/Login');
+        return Inertia::render('Auth/Login', [
+            'demoMetadata' => $demoSchoolService->loginMetadata(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -96,6 +100,7 @@ class AuthenticatedSessionController extends Controller
 
         Auth::guard('web')->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+        $request->session()->forget(['is_demo_session', 'demo_mode', 'demo_school_id']);
 
         // Deterministic role & portal resolution:
         // 1) Super Admin -> Super Admin Dashboard
@@ -130,6 +135,68 @@ class AuthenticatedSessionController extends Controller
         return redirect()->intended(url('/dashboard'));
     }
 
+    public function demoAdmin(Request $request, DemoSchoolService $demoSchoolService): RedirectResponse
+    {
+        $school = $demoSchoolService->primaryDemoSchool();
+        if (! $school) {
+            return back()->with('error', 'No demo school is currently configured.');
+        }
+
+        $admin = $school->owner;
+        if (! $admin || (int) $admin->school_id !== (int) $school->id) {
+            $admin = User::query()
+                ->where('school_id', $school->id)
+                ->where('role', User::ROLE_ADMIN)
+                ->orderBy('id')
+                ->first();
+        }
+
+        if (! $admin) {
+            return back()->with('error', 'No admin account found for the demo school.');
+        }
+
+        Auth::guard('web')->login($admin);
+        $request->session()->regenerate();
+        $request->session()->put([
+            'current_school_id' => $school->id,
+            'is_demo_session' => true,
+            'demo_mode' => 'admin',
+            'demo_school_id' => $school->id,
+        ]);
+        $this->ensureBranchSession($request, $admin);
+
+        return redirect()->to(url('/dashboard'));
+    }
+
+    public function demoStudent(Request $request, DemoSchoolService $demoSchoolService): RedirectResponse
+    {
+        $meta = $demoSchoolService->loginMetadata();
+        $schoolId = $meta['school']['id'] ?? null;
+        $studentId = $meta['student']['id'] ?? null;
+
+        if (! $schoolId || ! $studentId) {
+            return back()->with('error', 'No demo student is available for the demo school.');
+        }
+
+        $student = Student::withoutGlobalScopes()->with('user')->find($studentId);
+        $studentUser = $student?->user;
+
+        if (! $studentUser) {
+            return back()->with('error', 'No portal login account found for the demo student.');
+        }
+
+        Auth::guard('web')->login($studentUser);
+        $request->session()->regenerate();
+        $request->session()->put([
+            'current_school_id' => $schoolId,
+            'is_demo_session' => true,
+            'demo_mode' => 'student',
+            'demo_school_id' => $schoolId,
+        ]);
+
+        return redirect()->route('portal');
+    }
+
     private function ensureBranchSession(Request $request, User $user): void
     {
         if ($user->branch_id) {
@@ -139,8 +206,12 @@ class AuthenticatedSessionController extends Controller
         }
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, DemoSchoolService $demoSchoolService): RedirectResponse
     {
+        if ($request->hasSession() && $request->session()->get('is_demo_session')) {
+            $demoSchoolService->cleanupSession($request->session()->getId());
+        }
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
@@ -149,5 +220,15 @@ class AuthenticatedSessionController extends Controller
         $logoutUrl = trim((string) (\App\Services\SaasContent::all()['logout_redirect_url'] ?? ''));
 
         return $logoutUrl !== '' ? redirect()->to($logoutUrl) : redirect()->route('login');
+    }
+
+    public function demoCleanup(Request $request, DemoSchoolService $demoSchoolService): \Illuminate\Http\JsonResponse
+    {
+        $deleted = 0;
+        if ($request->hasSession() && $request->session()->get('is_demo_session')) {
+            $deleted = $demoSchoolService->cleanupSession($request->session()->getId());
+        }
+
+        return response()->json(['cleaned' => $deleted]);
     }
 }

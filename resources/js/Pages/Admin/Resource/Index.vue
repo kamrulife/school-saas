@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Save, Trash2 } from 'lucide-vue-next';
+import { ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Save, Trash2 } from 'lucide-vue-next';
 import EmptyState from '../../../Components/EmptyState.vue';
 import FormField from '../../../Components/FormField.vue';
 import Modal from '../../../Components/Modal.vue';
@@ -210,6 +210,49 @@ function actionHref(tpl, row) {
     return tpl.replaceAll('{id}', row.id);
 }
 
+const isExamRoutine = computed(() => props.resource === 'exam-routines');
+const selectedIds = ref([]);
+const showActionMenu = ref(false);
+
+watch(
+    () => props.rows,
+    () => {
+        selectedIds.value = [];
+        showActionMenu.value = false;
+    },
+);
+
+const selectedRows = computed(() => props.rows.filter((r) => selectedIds.value.includes(r.id)));
+const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r) => selectedIds.value.includes(r.id)));
+
+function toggleSelectAll() {
+    selectedIds.value = allSelected.value ? [] : props.rows.map((r) => r.id);
+}
+
+function toggleSelect(id) {
+    selectedIds.value = selectedIds.value.includes(id)
+        ? selectedIds.value.filter((x) => x !== id)
+        : [...selectedIds.value, id];
+}
+
+function editSelected() {
+    if (selectedRows.value.length !== 1) return;
+    showActionMenu.value = false;
+    openEdit(selectedRows.value[0]);
+}
+
+function deleteSelected() {
+    if (!guard() || selectedRows.value.length === 0) return;
+    showActionMenu.value = false;
+    const count = selectedRows.value.length;
+    if (!window.confirm(`Delete ${count} selected ${props.schema.one}${count > 1 ? 's' : ''}?`)) return;
+    const ids = [...selectedIds.value];
+    selectedIds.value = [];
+    ids.forEach((id) => {
+        router.delete(`/r/${props.resource}/${id}`, { preserveScroll: true });
+    });
+}
+
 const title = computed(() => props.schema.title);
 </script>
 
@@ -244,10 +287,90 @@ const title = computed(() => props.schema.title);
         <header class="flex items-center gap-2 border-b border-[#e4eee8] bg-[#f4faf6] px-4 py-3 dark:border-white/10 dark:bg-white/5">
             <span class="h-4 w-1 rounded-sm bg-[#006A4E]" />
             <h2 class="text-sm font-bold text-[#06382c] dark:text-white">{{ t('List') }}</h2>
+            <div v-if="isExamRoutine && canManage && rows.length > 0" class="relative ml-auto">
+                <button
+                    type="button"
+                    class="btn btn-secondary px-3 py-1.5 text-xs"
+                    :disabled="selectedIds.length === 0"
+                    :class="selectedIds.length === 0 ? 'cursor-not-allowed opacity-50' : ''"
+                    @click="showActionMenu = !showActionMenu"
+                >
+                    Action{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+                    <ChevronDown class="size-3.5" />
+                </button>
+                <div
+                    v-if="showActionMenu && selectedIds.length > 0"
+                    class="absolute right-0 z-20 mt-1.5 w-36 rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-surface-dark"
+                >
+                    <button
+                        type="button"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-200 dark:hover:bg-white/5"
+                        :disabled="selectedIds.length !== 1"
+                        @click="editSelected"
+                    >
+                        <Pencil class="size-3.5" /> Edit
+                    </button>
+                    <button
+                        type="button"
+                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                        @click="deleteSelected"
+                    >
+                        <Trash2 class="size-3.5" /> Delete
+                    </button>
+                </div>
+            </div>
         </header>
-        <div class="overflow-x-auto">
         <EmptyState v-if="rows.length === 0" title="Nothing here yet" :description="`Add the first ${schema.one}.`" />
-        <table v-else class="w-full min-w-[640px] text-left text-sm">
+        <template v-else-if="isExamRoutine">
+            <!-- Mobile card list -->
+            <ul class="divide-y divide-slate-100 sm:hidden dark:divide-white/5">
+                <li v-for="row in rows" :key="row.id" class="flex items-start gap-3 px-4 py-3">
+                    <input
+                        v-if="canManage"
+                        type="checkbox"
+                        :checked="selectedIds.includes(row.id)"
+                        class="mt-1 size-4 shrink-0 rounded accent-[#006A4E]"
+                        @change="toggleSelect(row.id)"
+                    />
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-slate-900 break-words dark:text-white">
+                            {{ cell(row, schema.columns[0]) }}
+                            <span v-if="schema.columns[1]" class="font-normal text-slate-600 dark:text-slate-300"> — {{ cell(row, schema.columns[1]) }}</span>
+                        </p>
+                        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                            <span v-if="schema.columns[2]">{{ schema.columns[2].label }}: {{ cell(row, schema.columns[2]) }}</span>
+                            <span v-if="schema.columns[3]">{{ schema.columns[3].label }}: {{ cell(row, schema.columns[3]) }}</span>
+                            <span v-if="schema.columns[4]">{{ schema.columns[4].label }}: {{ cell(row, schema.columns[4]) }}</span>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+            <!-- Desktop table -->
+            <div class="hidden overflow-x-auto sm:block">
+                <table class="w-full min-w-[640px] text-left text-sm">
+                    <thead class="border-b border-slate-100 text-xs tracking-wide text-slate-500 uppercase dark:border-white/5">
+                        <tr>
+                            <th v-if="canManage" class="w-10 px-4 py-3">
+                                <input type="checkbox" :checked="allSelected" class="size-4 rounded accent-[#006A4E]" @change="toggleSelectAll" />
+                            </th>
+                            <th v-for="col in schema.columns" :key="col.key" class="px-4 py-3 font-semibold">{{ col.label }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+                        <tr v-for="row in rows" :key="row.id" class="hover:bg-slate-50 dark:hover:bg-white/[0.03]">
+                            <td v-if="canManage" class="px-4 py-3">
+                                <input type="checkbox" :checked="selectedIds.includes(row.id)" class="size-4 rounded accent-[#006A4E]" @change="toggleSelect(row.id)" />
+                            </td>
+                            <td v-for="col in schema.columns" :key="col.key" class="px-4 py-3" :class="col.primary ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'">
+                                {{ cell(row, col) }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </template>
+        <div v-else class="overflow-x-auto">
+        <table class="w-full min-w-[640px] text-left text-sm">
             <thead class="border-b border-slate-100 text-xs tracking-wide text-slate-500 uppercase dark:border-white/5">
                 <tr>
                     <th v-for="col in schema.columns" :key="col.key" class="px-4 py-3 font-semibold">{{ col.label }}</th>
@@ -286,8 +409,8 @@ const title = computed(() => props.schema.title);
     </div>
 
     <Modal :show="showForm" :title="editing ? `Edit ${schema.one}` : `Add ${schema.one}`" @close="showForm = false">
-        <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="submit">
-            <FormField v-for="field in schema.fields" :key="field.key" :label="fieldLabel(field)" :error="form.errors[field.key]" :hint="isTickerText(field) ? 'This text scrolls across the home page.' : field.hint" :class="field.wide || field.type === 'textarea' || field.type === 'html' || isTickerText(field) ? 'sm:col-span-2' : ''">
+        <form class="grid grid-cols-2 gap-3 sm:gap-4" @submit.prevent="submit">
+            <FormField v-for="field in schema.fields" :key="field.key" :label="fieldLabel(field)" :error="form.errors[field.key]" :hint="isTickerText(field) ? 'This text scrolls across the home page.' : field.hint" :class="field.wide || field.type === 'textarea' || field.type === 'html' || isTickerText(field) ? 'col-span-2' : ''">
                 <textarea v-if="field.type === 'textarea' || field.type === 'html' || isTickerText(field)" v-model="form[field.key]" :rows="field.type === 'html' ? 12 : 4" class="input" :class="field.type === 'html' ? 'font-mono text-xs' : ''" />
                 <div v-else-if="isUpload(field)" class="flex items-center gap-3">
                     <img v-if="field.type === 'image' && previewOf(field)" :src="previewOf(field)" alt="" class="size-16 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-white/10" />
@@ -317,7 +440,7 @@ const title = computed(() => props.schema.title);
                     <p v-if="field.key === 'login_password' && editing?.login_password_hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ editing.login_password_hint }}</p>
                 </template>
             </FormField>
-            <div class="flex justify-end sm:col-span-2">
+            <div class="col-span-2 flex justify-end">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">
                     <LoaderCircle v-if="form.processing" class="size-[18px] animate-spin" /><Save v-else class="size-[18px]" /> Save
                 </button>

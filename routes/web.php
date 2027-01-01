@@ -157,6 +157,10 @@ Route::post('/saas/sslcommerz/ipn', [\App\Http\Controllers\Saas\CheckoutControll
 Route::get('/demo/{theme}', [\App\Http\Controllers\Platform\DemoController::class, 'launch'])
     ->where('theme', '[1-4]')
     ->name('public.demo');
+Route::get('/demo-school/metadata', [\App\Http\Controllers\Platform\DemoMetadataController::class, 'show'])
+    ->name('public.demo.metadata');
+Route::post('/demo/cleanup', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'demoCleanup'])
+    ->name('demo.cleanup');
 
 /*
 |--------------------------------------------------------------------------
@@ -197,6 +201,7 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::put('/schools/{school}', [\App\Http\Controllers\Platform\SchoolController::class, 'update'])->name('schools.update');
         Route::post('/schools/{school}/status', [\App\Http\Controllers\Platform\SchoolController::class, 'updateStatus'])->name('schools.status');
         Route::post('/schools/bulk-status', [\App\Http\Controllers\Platform\SchoolController::class, 'bulkStatus'])->name('schools.bulk-status');
+        Route::post('/schools/bulk-demo', [\App\Http\Controllers\Platform\SchoolController::class, 'bulkDemo'])->name('schools.bulk-demo');
         Route::post('/schools/{school}/impersonate', [\App\Http\Controllers\Platform\SchoolController::class, 'impersonate'])->name('schools.impersonate');
         Route::get('/orders', [\App\Http\Controllers\Platform\OrderController::class, 'index'])->name('orders.index');
         Route::post('/orders/{order}/approve', [\App\Http\Controllers\Platform\OrderController::class, 'approve'])->name('orders.approve');
@@ -236,6 +241,8 @@ Route::get('/pay/done/{tranId}', [OnlinePaymentController::class, 'done'])->name
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+    Route::post('/login/demo-admin', [AuthenticatedSessionController::class, 'demoAdmin'])->name('login.demo.admin');
+    Route::post('/login/demo-student', [AuthenticatedSessionController::class, 'demoStudent'])->name('login.demo.student');
 
     // Legacy login routes redirected (302) to unified /login
     Route::get('/admin', fn () => redirect('/login', 302));

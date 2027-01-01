@@ -36,16 +36,16 @@ createInertiaApp({
             page.default.layout = name.startsWith('Auth/') || name === 'Platform/Login'
                 ? GuestLayout
                 : name.startsWith('Saas/')
-                  ? SaasLayout
-                  : name.startsWith('Platform/')
-                    ? PlatformLayout
-                    : name.startsWith('Public/')
-                      ? PublicLayout
-                      : name.startsWith('Print/')
-                        ? PrintLayout
-                        : name.startsWith('Portal/')
-                          ? PortalLayout
-                          : AdminLayout;
+                    ? SaasLayout
+                    : name.startsWith('Platform/')
+                        ? PlatformLayout
+                        : name.startsWith('Public/')
+                            ? PublicLayout
+                            : name.startsWith('Print/')
+                                ? PrintLayout
+                                : name.startsWith('Portal/')
+                                    ? PortalLayout
+                                    : AdminLayout;
         }
 
         return page;
@@ -59,6 +59,17 @@ createInertiaApp({
         // Site name / currency / favicon from General Settings (kept in sync on every visit).
         applySite(props.initialPage.props.site);
         router.on('navigate', (event) => applySite(event.detail.page.props.site));
+
+        // Clean up demo sandbox records when the user closes/leaves the tab in a demo session.
+        let isDemoSession = Boolean(props.initialPage.props.demo?.is_demo_session);
+        router.on('navigate', (event) => {
+            isDemoSession = Boolean(event.detail.page.props.demo?.is_demo_session);
+        });
+        window.addEventListener('pagehide', () => {
+            if (isDemoSession && navigator.sendBeacon) {
+                navigator.sendBeacon('/demo/cleanup');
+            }
+        });
 
         // Global stores that must exist before the first paint.
         useLocaleStore(pinia).init();

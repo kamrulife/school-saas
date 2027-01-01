@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Package;
 use App\Models\School;
 use App\Models\User;
+use App\Services\DemoSchoolService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -90,6 +91,18 @@ class SchoolController extends Controller
         School::query()->whereIn('id', $data['ids'])->update(['status' => $data['status']]);
 
         return back()->with('success', 'Selected schools updated.');
+    }
+
+    public function bulkDemo(Request $request, DemoSchoolService $demoSchoolService): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:schools,id'],
+        ]);
+
+        $demoSchoolService->markAsDemo($data['ids']);
+
+        return back()->with('success', 'Selected school(s) marked as Demo.');
     }
 
     public function impersonate(Request $request, School $school): HttpResponse|RedirectResponse

@@ -790,7 +790,8 @@ class SchoolResources
                 ],
                 'fields' => [
                     ['key' => 'exam_id', 'label' => 'Exam', 'type' => 'select', 'source' => 'exams', 'rules' => 'required|exists:exams,id'],
-                    ['key' => 'subject_id', 'label' => 'Subject', 'type' => 'select', 'source' => 'subjects', 'rules' => 'required|exists:subjects,id'],
+                    ['key' => 'school_class_id', 'label' => 'Class', 'type' => 'select', 'source' => 'classes', 'virtual' => true, 'rules' => 'nullable|exists:school_classes,id', 'blank' => 'All classes'],
+                    ['key' => 'subject_id', 'label' => 'Subject', 'type' => 'select', 'source' => 'subjects', 'dependsOn' => 'school_class_id', 'rules' => 'required|exists:subjects,id'],
                     ['key' => 'exam_date', 'label' => 'Date', 'type' => 'date', 'rules' => 'required|date', 'default' => '@today'],
                     ['key' => 'starts_at', 'label' => 'Starts', 'type' => 'time', 'rules' => 'nullable'],
                     ['key' => 'ends_at', 'label' => 'Ends', 'type' => 'time', 'rules' => 'nullable'],

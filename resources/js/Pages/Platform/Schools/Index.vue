@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ChevronDown, LogIn, Pencil, CheckCircle2, Ban } from 'lucide-vue-next';
+import { ChevronDown, LogIn, Pencil, CheckCircle2, Ban, Sparkles } from 'lucide-vue-next';
 import PlatformLayout from '../../../Layouts/PlatformLayout.vue';
 
 defineOptions({ layout: PlatformLayout });
@@ -104,6 +104,21 @@ function bulkUpdateStatus(status) {
     );
 }
 
+function bulkMarkAsDemo() {
+    if (selectedIds.value.length === 0) return;
+    actionMenuOpen.value = false;
+    router.post(
+        '/platform/schools/bulk-demo',
+        { ids: selectedIds.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                selectedIds.value = [];
+            },
+        },
+    );
+}
+
 function statusBadgeClass(status) {
     if (status === 'active') return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
     if (status === 'trial') return 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300';
@@ -175,6 +190,15 @@ function statusBadgeClass(status) {
                     <Ban class="h-4 w-4" />
                     <span>Suspend</span>
                 </button>
+                <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
+                <button
+                    type="button"
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-indigo-700 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                    @click="bulkMarkAsDemo"
+                >
+                    <Sparkles class="h-4 w-4" />
+                    <span>Demo</span>
+                </button>
             </div>
         </div>
     </div>
@@ -216,6 +240,12 @@ function statusBadgeClass(status) {
                                 @change="toggleSelection(s.id)"
                             />
                             <span>{{ s.name }}</span>
+                            <span
+                                v-if="s.is_demo"
+                                class="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                            >
+                                Demo
+                            </span>
                         </label>
                     </td>
                     <td class="px-3 py-3 text-slate-600 dark:text-slate-300">{{ s.slug }}</td>
@@ -263,6 +293,12 @@ function statusBadgeClass(status) {
                         @change="toggleSelection(s.id)"
                     />
                     <span class="truncate font-semibold text-slate-900 dark:text-white">{{ s.name }}</span>
+                    <span
+                        v-if="s.is_demo"
+                        class="inline-flex shrink-0 items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                    >
+                        Demo
+                    </span>
                 </label>
                 <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize" :class="statusBadgeClass(s.status)">
                     {{ s.status }}

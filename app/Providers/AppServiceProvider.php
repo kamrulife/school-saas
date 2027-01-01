@@ -2,11 +2,15 @@
 
 namespace App\Providers;
 
+use App\Models\DemoSandboxRecord;
 use App\Services\BranchContext;
+use App\Services\DemoSchoolService;
 use App\Services\SaasContent;
 use App\Services\SchoolContext;
 use App\Services\SiteSettings;
 use App\Support\SiteData;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -42,6 +46,39 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
             $view->with('site', $site);
+        });
+
+        Event::listen('eloquent.created: *', function (string $eventName, array $data): void {
+            if (app()->runningInConsole() || ! request()->hasSession()) {
+                return;
+            }
+
+            $session = request()->session();
+            if (! $session->get('is_demo_session') || $session->get('demo_mode') !== 'admin') {
+                return;
+            }
+
+            $demoSchoolId = (int) $session->get('demo_school_id', 0);
+            if ($demoSchoolId <= 0) {
+                return;
+            }
+
+            $model = $data[0] ?? null;
+            if (! $model instanceof Model || $model instanceof DemoSandboxRecord) {
+                return;
+            }
+
+            $recordId = $model->getKey();
+            if (! is_numeric($recordId)) {
+                return;
+            }
+
+            app(DemoSchoolService::class)->trackSandboxRecord(
+                $session->getId(),
+                $demoSchoolId,
+                $model->getTable(),
+                (int) $recordId,
+            );
         });
 
         // Public website root template: colours, favicon and search-engine tags.

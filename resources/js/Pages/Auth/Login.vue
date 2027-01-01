@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Building2, CheckCircle2, LoaderCircle } from 'lucide-vue-next';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Building2, CheckCircle2, GraduationCap, LoaderCircle, ShieldCheck } from 'lucide-vue-next';
 import FormField from '../../Components/FormField.vue';
 import PasswordInput from '../../Components/PasswordInput.vue';
 import { useNetworkStore } from '../../Stores/network';
@@ -19,6 +19,19 @@ const form = useForm({
 
 const status = computed(() => page.props.flash?.status);
 const loginAccounts = computed(() => page.props.flash?.login_accounts || []);
+const demoMetadata = computed(() => page.props.demoMetadata || null);
+const hasDemoSchool = computed(() => Boolean(demoMetadata.value?.school?.id));
+const hasDemoStudent = computed(() => Boolean(demoMetadata.value?.student?.id));
+
+function loginAsDemoAdmin() {
+    if (!hasDemoSchool.value) return;
+    router.post('/login/demo-admin');
+}
+
+function loginAsDemoStudent() {
+    if (!hasDemoSchool.value || !hasDemoStudent.value) return;
+    router.post('/login/demo-student');
+}
 
 function submit() {
     form.post('/login', {
@@ -112,5 +125,28 @@ function selectAccount(accountId) {
             <LoaderCircle v-if="form.processing" class="size-4 animate-spin" />
             {{ form.processing ? 'Signing in…' : 'Sign in' }}
         </button>
+
+        <div class="border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div class="grid grid-cols-2 gap-3">
+                <button
+                    type="button"
+                    class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"
+                    :disabled="!hasDemoSchool || form.processing || !network.online"
+                    @click="loginAsDemoAdmin"
+                >
+                    <ShieldCheck class="size-4 shrink-0" />
+                    <span class="truncate">Demo Admin</span>
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                    :disabled="!hasDemoSchool || !hasDemoStudent || form.processing || !network.online"
+                    @click="loginAsDemoStudent"
+                >
+                    <GraduationCap class="size-4 shrink-0" />
+                    <span class="truncate">Demo Student</span>
+                </button>
+            </div>
+        </div>
     </form>
 </template>
