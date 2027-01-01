@@ -6,6 +6,11 @@ import FormField from '../../Components/FormField.vue';
 import PasswordInput from '../../Components/PasswordInput.vue';
 import { useNetworkStore } from '../../Stores/network';
 
+const props = defineProps({
+    demoMetadata: { type: Object, default: () => ({}) },
+    showDemoLogin: { type: Boolean, default: true },
+});
+
 const page = usePage();
 const network = useNetworkStore();
 const isDemo = import.meta.env.DEV;
@@ -126,7 +131,7 @@ function selectAccount(accountId) {
             {{ form.processing ? 'Signing in…' : 'Sign in' }}
         </button>
 
-        <div class="border-t border-slate-200 pt-4 dark:border-slate-800">
+        <div v-if="showDemoLogin" class="border-t border-slate-200 pt-4 dark:border-slate-800">
             <div class="grid grid-cols-2 gap-3">
                 <button
                     type="button"

@@ -52,7 +52,18 @@ class SchoolController extends Controller
             'schools' => $schools,
             'packages' => Package::query()->orderBy('sort_order')->orderBy('price')->get(['id', 'name']),
             'filters' => ['q' => $search ?? ''],
+            'showDemoLogin' => \App\Services\SettingPlatform::get('show_demo_login', '1') === '1',
         ]);
+    }
+
+    public function toggleDemoLogin(): RedirectResponse
+    {
+        $current = \App\Services\SettingPlatform::get('show_demo_login', '1') === '1';
+        \App\Services\SettingPlatform::set([
+            'show_demo_login' => $current ? '0' : '1',
+        ]);
+
+        return back();
     }
 
     public function update(Request $request, School $school): RedirectResponse

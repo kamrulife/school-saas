@@ -24,6 +24,7 @@ class AuthenticatedSessionController extends Controller
     {
         return Inertia::render('Auth/Login', [
             'demoMetadata' => $demoSchoolService->loginMetadata(),
+            'showDemoLogin' => \App\Services\SettingPlatform::get('show_demo_login', '1') === '1',
         ]);
     }
 

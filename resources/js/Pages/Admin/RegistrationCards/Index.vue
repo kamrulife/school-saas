@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { Settings2 } from 'lucide-vue-next';
 import PageHeader from '../../../Components/PageHeader.vue';
 import { useAdminLang } from '../../../Utils/adminLang';
 
@@ -58,6 +59,10 @@ function printHref(ids) {
     <Head title="Registration Card" />
     <PageHeader title="Registration Card" subtitle="Print a board registration card for the class.">
         <template #actions>
+            <Link href="/settings/admit-card" class="btn btn-secondary">
+                <Settings2 class="size-4" />
+                {{ t('Settings') }}
+            </Link>
             <a v-if="ready && students.length" :href="printHref()" target="_blank" class="btn btn-secondary">{{ t('Print whole class') }}</a>
             <a v-if="ready && selected.length" :href="printHref(selected)" target="_blank" class="btn btn-primary">{{ t('Print selected') }} ({{ selected.length }})</a>
         </template>

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ChevronDown, LogIn, Pencil, CheckCircle2, Ban, Sparkles } from 'lucide-vue-next';
+import { ChevronDown, Eye, EyeOff, LogIn, Pencil, CheckCircle2, Ban, Sparkles } from 'lucide-vue-next';
 import PlatformLayout from '../../../Layouts/PlatformLayout.vue';
 
 defineOptions({ layout: PlatformLayout });
@@ -10,6 +10,7 @@ const props = defineProps({
     schools: Object,
     packages: { type: Array, default: () => [] },
     filters: Object,
+    showDemoLogin: { type: Boolean, default: true },
 });
 
 const selectedIds = ref([]);
@@ -137,7 +138,33 @@ function statusBadgeClass(status) {
             </p>
         </div>
 
-        <div ref="actionMenuRef" class="relative">
+        <div class="flex flex-wrap items-center gap-2">
+            <button
+                type="button"
+                role="switch"
+                :aria-checked="showDemoLogin"
+                class="inline-flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                @click="router.post('/platform/schools/toggle-demo-login', {}, { preserveScroll: true })"
+            >
+                <span>Demo Login</span>
+                <span
+                    class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200"
+                    :class="showDemoLogin ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'"
+                >
+                    <span
+                        class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200"
+                        :class="showDemoLogin ? 'translate-x-4' : 'translate-x-0.5'"
+                    />
+                </span>
+                <span
+                    class="text-xs font-bold uppercase"
+                    :class="showDemoLogin ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'"
+                >
+                    {{ showDemoLogin ? 'ON' : 'OFF' }}
+                </span>
+            </button>
+
+            <div ref="actionMenuRef" class="relative">
             <button
                 type="button"
                 :disabled="selectedIds.length === 0"
@@ -200,6 +227,7 @@ function statusBadgeClass(status) {
                     <span>Demo</span>
                 </button>
             </div>
+        </div>
         </div>
     </div>
 

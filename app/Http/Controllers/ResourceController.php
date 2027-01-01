@@ -229,7 +229,14 @@ class ResourceController extends Controller
             $rule = explode('|', $field['rules']);
 
             if (! empty($field['unique'])) {
-                $rule[] = Rule::unique((new $def['model'])->getTable(), $field['key'])->ignore($record?->getKey());
+                $unique = Rule::unique((new $def['model'])->getTable(), $field['key'])->ignore($record?->getKey());
+                if (in_array(\App\Models\Concerns\BelongsToSchool::class, class_uses_recursive($def['model']), true)) {
+                    $schoolId = app(\App\Services\SchoolContext::class)->id();
+                    if ($schoolId !== null) {
+                        $unique->where('school_id', $schoolId);
+                    }
+                }
+                $rule[] = $unique;
             }
 
             $rules[$field['key']] = $rule;

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { Settings2 } from 'lucide-vue-next';
 import PageHeader from '../../../Components/PageHeader.vue';
 
 const props = defineProps({
@@ -54,6 +55,10 @@ function printHref(ids) {
     <Head title="Admit cards" />
     <PageHeader title="Admit cards" subtitle="Print the whole class, or select students one by one.">
         <template #actions>
+            <Link href="/settings/admit-card" class="btn btn-secondary">
+                <Settings2 class="size-4" />
+                Settings
+            </Link>
             <a v-if="examId && students.length" :href="printHref()" target="_blank" class="btn btn-secondary">Print whole class</a>
             <a v-if="examId && selected.length" :href="printHref(selected)" target="_blank" class="btn btn-primary">Print selected ({{ selected.length }})</a>
         </template>

@@ -201,6 +201,7 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::put('/schools/{school}', [\App\Http\Controllers\Platform\SchoolController::class, 'update'])->name('schools.update');
         Route::post('/schools/{school}/status', [\App\Http\Controllers\Platform\SchoolController::class, 'updateStatus'])->name('schools.status');
         Route::post('/schools/bulk-status', [\App\Http\Controllers\Platform\SchoolController::class, 'bulkStatus'])->name('schools.bulk-status');
+        Route::post('/schools/toggle-demo-login', [\App\Http\Controllers\Platform\SchoolController::class, 'toggleDemoLogin'])->name('schools.toggle-demo-login');
         Route::post('/schools/bulk-demo', [\App\Http\Controllers\Platform\SchoolController::class, 'bulkDemo'])->name('schools.bulk-demo');
         Route::post('/schools/{school}/impersonate', [\App\Http\Controllers\Platform\SchoolController::class, 'impersonate'])->name('schools.impersonate');
         Route::get('/orders', [\App\Http\Controllers\Platform\OrderController::class, 'index'])->name('orders.index');
