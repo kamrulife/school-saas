@@ -52,7 +52,11 @@ return [
     |
     */
 
-    'url' => env('APP_URL', 'https://school.xeneex.com'),
+    'url' => env('APP_URL', 'https://beddaloy.com'),
+
+    'primary_domain' => env('PRIMARY_APP_DOMAIN', 'beddaloy.com'),
+
+    'legacy_redirect_enabled' => (bool) env('LEGACY_REDIRECT_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------

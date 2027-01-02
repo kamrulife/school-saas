@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\IdentifySchool;
+use App\Http\Middleware\RedirectLegacyDomain;
 use App\Http\Middleware\RememberThemePreview;
 use App\Http\Middleware\SetCurrentBranch;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
         __DIR__.'/../app/Console/Commands',
     ])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(prepend: [
+            RedirectLegacyDomain::class,
+        ]);
+
         $middleware->web(append: [
             IdentifySchool::class,
             SetCurrentBranch::class,
